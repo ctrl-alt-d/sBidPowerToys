@@ -1,0 +1,12 @@
+// ==UserScript==
+// @name         sBid PowerToys
+// @namespace    https://github.com/ctrl-alt-d/sBidPowerToys
+// @version      {{VERSION}}
+// @description  Millores d'interfície per a la plataforma sBid
+// @author       ctrl-alt-d
+// @license      MIT
+// @match        https://www.empresaiformacio.org/sBid*
+// @grant        none
+// @run-at       document-idle
+// @noframes
+// ==/UserScript==

@@ -1,3 +1,13 @@
+
+venv
+
+.codegraph
+.atl
+captures/
+chrome-captura-profile/
+tools/
+.DS_Store
+
 # Logs
 logs
 *.log
@@ -80,7 +90,6 @@ out
 
 # Nuxt.js build / generate output
 .nuxt
-dist
 .output
 
 # Gatsby files
