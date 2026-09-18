@@ -119,7 +119,7 @@ export class Dashboard {
         const table = this.document.createElement('table');
         table.setAttribute('aria-label', `Quaderns de ${estudi} · ${estat}`);
         const header = table.createTHead().insertRow();
-        for (const label of ['Alumne', 'Hores', 'Hores informades']) {
+        for (const label of ['Alumne', 'Dates i incidències', 'Hores', 'Hores informades']) {
           const th = this.document.createElement('th');
           th.scope = 'col';
           th.textContent = label;
@@ -146,6 +146,7 @@ export class Dashboard {
             }, { textTorna: '← Torna a la llista de quaderns' });
           });
           row.insertCell().append(button);
+          this.mostraDatesIncidencies(row.insertCell(), quadern);
           this.mostraHores(row.insertCell(), quadern);
           this.mostraProgres(row.insertCell(), quadern);
         }
@@ -160,6 +161,14 @@ export class Dashboard {
   formatHores(hores) {
     return Number.isFinite(hores)
       ? `${new Intl.NumberFormat('ca', { maximumFractionDigits: 2 }).format(hores)} h` : '—';
+  }
+
+  /** Mostra les dates i incidències dels acords que estan en curs. */
+  mostraDatesIncidencies(cell, quadern) {
+    const dates = (quadern.acords ?? [])
+      .filter(acord => String(acord?.estat ?? '').trim() === 'En curs')
+      .map(acord => acord.dates || '—');
+    cell.textContent = dates.length ? dates.join(' · ') : '—';
   }
 
   /** El total es calcula amb els comptadors, sense deduir-lo de l'exempció. */
@@ -221,4 +230,5 @@ export class Dashboard {
     progress.textContent = percentatge.textContent;
     cell.append(progress, percentatge);
   }
+
 }
