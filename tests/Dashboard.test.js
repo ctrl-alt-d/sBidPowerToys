@@ -50,7 +50,7 @@ describe('Dashboard', () => {
         'Quaderns de Informàtica · Tancat', 'Quaderns de Informàtica · Qualificat',
       ][index]);
       expect([...table.querySelectorAll('th')].map(el => el.textContent)).toEqual([
-        'Alumne', 'Hores', 'Hores informades',
+        'Alumne', 'Dates i incidències', 'Hores', 'Hores informades',
       ]);
     }
     expect([...tables[4].querySelectorAll('tbody button')].map(button => button.textContent))
@@ -74,22 +74,42 @@ describe('Dashboard', () => {
     }]);
     await component.render(container);
     const cells = container.querySelector('tbody tr').cells;
-    expect(cells).toHaveLength(3);
-    expect([...cells[1].querySelectorAll('dt')].map(el => el.textContent))
+    expect(cells).toHaveLength(4);
+    expect(cells[1].textContent).toBe('—');
+    expect([...cells[2].querySelectorAll('dt')].map(el => el.textContent))
       .toEqual(['Hores curriculars', 'Exempció', 'Total a realitzar', 'Hores pendents de validar']);
-    expect([...cells[1].querySelectorAll('dd')].map(el => el.textContent)).toEqual(['600h', '15%', '515 h', '44 h ⚠️']);
-    const definitionList = cells[1].querySelector('dl');
+    expect([...cells[2].querySelectorAll('dd')].map(el => el.textContent)).toEqual(['600h', '15%', '515 h', '44 h ⚠️']);
+    const definitionList = cells[2].querySelector('dl');
     expect(getComputedStyle(definitionList).display).toBe('grid');
-    const resums = cells[2].querySelectorAll('span');
+    const resums = cells[3].querySelectorAll('span');
     expect([...resums].map(el => el.textContent)).toEqual(['316 h informades', '199 h pendents d’informar']);
     expect(resums[0].className).toBe(resums[1].className);
     expect(getComputedStyle(resums[0]).fontSize).toBe(getComputedStyle(resums[1]).fontSize);
-    expect(cells[2].querySelector('small').textContent).toBe('61,36%');
+    expect(cells[3].querySelector('small').textContent).toBe('61,36%');
     const bars = container.querySelectorAll('progress');
     expect(bars).toHaveLength(1);
     expect([bars[0].value, bars[0].max]).toEqual([316, 515]);
     expect(bars[0].getAttribute('aria-valuetext')).toBe('316 de 515 h informades; 199 h pendents');
     expect(bars[0].getAttribute('aria-label')).toContain('Anna · Quadern 2090297');
+  });
+
+  it('mostra les dates i incidències només dels acords en curs', async () => {
+    const primer = {
+      ...fitxa('1', 'Anna', 'Informàtica'),
+      acords: [
+        { estat: 'Tancat', dates: '01/09/2024 - 30/06/2025' },
+        { estat: ' En curs ', dates: '01/09/2025 - 30/06/2026 Incidència pendent' },
+        { estat: 'En curs', dates: '<b>01/09/2026 - 30/06/2027</b>' },
+      ],
+    };
+    const segon = { ...fitxa('2', 'Bernat', 'Informàtica'), acords: [{ estat: 'Finalitzat', dates: '01/09/2024 - 30/06/2025' }] };
+    datasource.llistaQuaderns.mockResolvedValue([primer, segon]);
+
+    await component.render(container);
+
+    const dates = [...container.querySelectorAll('tbody tr')].map(row => row.cells[1].textContent);
+    expect(dates).toEqual(['01/09/2025 - 30/06/2026 Incidència pendent · <b>01/09/2026 - 30/06/2027</b>', '—']);
+    expect(container.querySelector('tbody img, tbody b')).toBeNull();
   });
 
   it.each([
@@ -104,16 +124,16 @@ describe('Dashboard', () => {
     }]);
     await component.render(container);
     const cells = container.querySelector('tbody tr').cells;
-    expect(cells[2].children[0].textContent).toBe(`${Number.isFinite(completades)
+    expect(cells[3].children[0].textContent).toBe(`${Number.isFinite(completades)
       ? `${new Intl.NumberFormat('ca').format(completades)} h` : '—'} informades`);
-    expect(cells[2].children[1].textContent).toBe(`${Number.isFinite(restants)
+    expect(cells[3].children[1].textContent).toBe(`${Number.isFinite(restants)
       ? `${new Intl.NumberFormat('ca').format(restants)} h` : '—'} pendents d’informar`);
-    expect([...cells[1].querySelectorAll('dd')].map(el => el.textContent)).toEqual([
+    expect([...cells[2].querySelectorAll('dd')].map(el => el.textContent)).toEqual([
       '—', '—', Number.isFinite(completades) && Number.isFinite(restants)
         ? `${new Intl.NumberFormat('ca').format(completades + restants)} h` : '—',
       '—',
     ]);
-    const bar = cells[2].querySelector('progress');
+    const bar = cells[3].querySelector('progress');
     if (valors) expect([bar.value, bar.max]).toEqual(valors);
     else expect(bar).toBeNull();
     expect(container.textContent).not.toMatch(/NaN|Infinity/);
@@ -126,8 +146,8 @@ describe('Dashboard', () => {
     }]);
     await component.render(container);
     const cells = container.querySelector('tbody tr').cells;
-    expect(cells[1].querySelectorAll('dd')[1].textContent).toBe('0%');
-    expect(cells[1].querySelectorAll('dd')[3].textContent).toBe('0 h');
+    expect(cells[2].querySelectorAll('dd')[1].textContent).toBe('0%');
+    expect(cells[2].querySelectorAll('dd')[3].textContent).toBe('0 h');
     expect(container.querySelector('progress')).toBeNull();
   });
 

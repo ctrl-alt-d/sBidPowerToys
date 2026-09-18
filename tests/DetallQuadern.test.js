@@ -59,6 +59,29 @@ describe('DetallQuadern', () => {
     expect(rows[1].cells[4].textContent).toBe('—');
   });
 
+  it('mostra el progrés de les hores informades i destaca els estats dels acords', async () => {
+    datasource.consultaQuadern.mockResolvedValue({
+      ...quadern,
+      hores_informades: 316,
+      hores_restants_per_informar: 199,
+      acords: [
+        { ...quadern.acords[0], estat: ' En curs ' },
+        { ...quadern.acords[1], estat: 'Anul·lat' },
+      ],
+    });
+
+    await component.render(container, acord, jest.fn());
+
+    const progress = container.querySelector('progress');
+    expect([progress.value, progress.max]).toEqual([316, 515]);
+    expect(progress.getAttribute('aria-valuetext')).toBe('316 de 515 h informades; 199 h pendents');
+    expect(progress.getAttribute('aria-label')).toContain('Anna Exemple · Quadern 456');
+    expect(container.querySelector('.sbid-powertoys-quadern__progres h4').textContent).toBe('Hores informades');
+    const rows = container.querySelectorAll('tbody tr');
+    expect(rows[0].classList).toContain('sbid-powertoys-quadern__acord--en-curs');
+    expect(rows[1].classList).toContain('sbid-powertoys-quadern__acord--anullat');
+  });
+
   it.each([null, undefined, '', '  '])('permet que el datasource resolgui el programa quan falta (%s)', async programa => {
     await component.render(container, { ...acord, programa }, jest.fn());
     expect(datasource.consultaQuadern).toHaveBeenCalledWith('456', null);
@@ -136,7 +159,9 @@ describe('DetallQuadern', () => {
     await component.render(container, acord, jest.fn());
     expect(container.textContent).toContain('Aquest quadern no conté cap acord.');
     expect(container.querySelector('table')).toBeNull();
-    expect([...container.querySelectorAll('h4')].map(el => el.textContent)).toEqual(['Dades del quadern', 'Acords del quadern']);
+    expect([...container.querySelectorAll('h4')].map(el => el.textContent)).toEqual([
+      'Dades del quadern', 'Hores informades', 'Acords del quadern',
+    ]);
   });
 
   it('insereix els camps, acords i errors com a text sense interpretar HTML', async () => {

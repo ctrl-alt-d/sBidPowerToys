@@ -41,6 +41,12 @@ export class DetallQuadern {
         }
         .sbid-powertoys-quadern th { position: sticky; top: 0; background: #172033; color: #f0fdf4; }
         .sbid-powertoys-quadern p { overflow-wrap: anywhere; }
+        .sbid-powertoys-quadern progress {
+          display: block; width: 100%; min-width: 220px; margin-top: 6px; accent-color: #4ade80;
+        }
+        .sbid-powertoys-quadern__hores { display: block; margin-top: 4px; }
+        .sbid-powertoys-quadern__acord--en-curs td { font-weight: bold; background: #14532d; }
+        .sbid-powertoys-quadern__acord--anullat td { text-decoration: line-through; }
       </style>
       <button type="button" data-action="torna">← Torna a la llista d’acords</button>
       <h3></h3>
@@ -106,6 +112,7 @@ export class DetallQuadern {
   /** Tots els valors de sBid es representen com a text. */
   mostraQuadern(quadern) {
     this.mostraCamps('Dades del quadern', quadern.dades);
+    this.mostraProgres(quadern);
     const heading = this.document.createElement('h4');
     heading.textContent = 'Acords del quadern';
     this.content.append(heading);
@@ -135,6 +142,9 @@ export class DetallQuadern {
       const body = table.createTBody();
       for (const acord of quadern.acords) {
         const row = body.insertRow();
+        const estat = String(acord?.estat ?? '').trim();
+        if (estat === 'En curs') row.classList.add('sbid-powertoys-quadern__acord--en-curs');
+        if (estat === 'Anul·lat') row.classList.add('sbid-powertoys-quadern__acord--anullat');
         for (const [field] of columns) {
           if (field === 'dades_reals' || field === 'dades_estimades') {
             row.insertCell().textContent = Number.isFinite(acord[field])
@@ -156,6 +166,53 @@ export class DetallQuadern {
       text.textContent = quadern[field];
       this.content.append(title, text);
     }
+  }
+
+  formatHores(hores) {
+    return Number.isFinite(hores)
+      ? `${new Intl.NumberFormat('ca', { maximumFractionDigits: 2 }).format(hores)} h` : '—';
+  }
+
+  /** El total es calcula amb els comptadors, sense deduir-lo de l'exempció. */
+  totalHores(quadern) {
+    const { hores_informades: informades, hores_restants_per_informar: restants } = quadern;
+    if (!Number.isFinite(informades) || !Number.isFinite(restants)) return null;
+    const total = informades + restants;
+    return Number.isFinite(total) ? total : null;
+  }
+
+  /** Mostra les hores informades i el progrés sobre el total a realitzar. */
+  mostraProgres(quadern) {
+    const section = this.document.createElement('section');
+    section.className = 'sbid-powertoys-quadern__progres';
+    const heading = this.document.createElement('h4');
+    heading.textContent = 'Hores informades';
+    const { hores_informades: completades, hores_restants_per_informar: restants } = quadern;
+    const format = new Intl.NumberFormat('ca', { maximumFractionDigits: 2 });
+    for (const [hores, etiqueta] of [[completades, 'informades'], [restants, 'pendents d’informar']]) {
+      const resum = this.document.createElement('span');
+      resum.className = 'sbid-powertoys-quadern__hores';
+      resum.textContent = `${this.formatHores(hores)} ${etiqueta}`;
+      section.append(resum);
+    }
+    if (Number.isFinite(completades) && Number.isFinite(restants)
+      && completades >= 0 && restants >= 0) {
+      const total = this.totalHores(quadern);
+      if (Number.isFinite(total) && total > 0) {
+        const progress = this.document.createElement('progress');
+        progress.max = total;
+        progress.value = completades;
+        progress.setAttribute('aria-label', `Hores informades · ${quadern.dades['Alumne/a']} · Quadern ${quadern.quadern_id}`);
+        progress.setAttribute('aria-valuetext', `${format.format(completades)} de ${format.format(total)} h informades; ${format.format(restants)} h pendents`);
+        const percentatge = this.document.createElement('small');
+        percentatge.className = 'sbid-powertoys-quadern__hores';
+        percentatge.textContent = `${format.format(100 * completades / total)}%`;
+        progress.textContent = percentatge.textContent;
+        section.append(progress, percentatge);
+      }
+    }
+    section.prepend(heading);
+    this.content.append(section);
   }
 
   mostraCamps(titol, camps) {
