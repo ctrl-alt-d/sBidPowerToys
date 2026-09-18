@@ -25,6 +25,35 @@ Tampermonkey durant el desenvolupament.
 
 La versió es defineix a `build/version.js`.
 
+## Dashboard
+
+«Dashboard» és la primera opció del menú, seguida de «Llista acords (test)».
+Mostra una taula per estat i estudi amb les columnes **Alumne**, **Hores** i
+**Hores informades**, ordenada alfabèticament pel nom de l’alumne. Les taules
+de l’estat «Pendent» van primer, la resta d’estats al mig i «Qualificat» al
+final. La capçalera de cada taula indica l’estudi i l’estat. Clicar el nom obre la fitxa del
+quadern; «Torna a la llista de quaderns» recupera la llista i la posició sense
+recarregar-la.
+
+La columna «Hores» mostra les hores curriculars, l'exempció i el total a
+realitzar (hores informades + hores restants per informar), així com les hores
+pendents de validar, amb un avís ⚠️ quan superen les 40 h. «Hores informades»
+mostra les hores informades i les pendents d'informar amb la mateixa mida de
+lletra, i una barra amb el percentatge d'hores informades sobre aquest total.
+Si sBid no proporciona els comptadors (com en la captura d'un quadern
+qualificat), es mostra «—» sense inventar un progrés. El detall dels acords
+separa les hores reals i estimades en dues columnes.
+
+La llista inclou els quaderns dels acords del curs actual i dels cursos
+adjacents que consulta el datasource existent. Cada ID apareix una sola
+vegada encara que tingui diversos acords; es conserven els diferents
+quaderns d’un mateix alumne i tots els estats. L’estudi, l’alumne i l’estat
+es llegeixen de la fitxa del quadern, no de l’acord.
+
+Les dades es consulten en prémer «Dashboard» o «Actualitza els quaderns».
+Si falla una consulta, es mostra un error i es pot reintentar. Tancar i
+reobrir l’overlay conserva la vista.
+
 ## Datasource d’acords
 
 `src/datasources/acords.js` exporta la classe `Acords`. Es fa servir des

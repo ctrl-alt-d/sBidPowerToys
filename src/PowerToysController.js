@@ -1,22 +1,41 @@
 import { OptionsBanner } from './OptionsBanner.js';
 import { Acords } from './datasources/acords.js';
 import { LlistaAcordsTest } from './componentsUI/LlistaAcordsTest.js';
+import { Quaderns } from './datasources/quaderns.js';
+import { DetallQuadern } from './componentsUI/DetallQuadern.js';
+import { LlistaQuaderns } from './datasources/llistaQuaderns.js';
+import { Dashboard } from './componentsUI/Dashboard.js';
 
 /**
  * Connecta els datasources, els components i la navegació de les eines.
  */
 export class PowerToysController {
-  constructor({ logger, document, optionsBanner, acordsDatasource, llistaAcordsTest } = {}) {
+  constructor({ logger, document, optionsBanner, acordsDatasource, quadernsDatasource, detallQuadern, llistaAcordsTest, dashboard } = {}) {
     this.logger = logger;
     this.document = document;
     this.acordsDatasource = acordsDatasource ?? new Acords({ document });
+    this.quadernsDatasource = quadernsDatasource ?? new Quaderns({ document });
+    this.detallQuadern = detallQuadern ?? new DetallQuadern({
+      document, datasource: this.quadernsDatasource, logger,
+    });
     this.llistaAcordsTest = llistaAcordsTest ?? new LlistaAcordsTest({
       document,
       datasource: this.acordsDatasource,
+      detallQuadern: this.detallQuadern,
+      logger,
+    });
+    this.dashboard = dashboard ?? new Dashboard({
+      document,
+      datasource: new LlistaQuaderns({
+        acordsDatasource: this.acordsDatasource,
+        quadernsDatasource: this.quadernsDatasource,
+      }),
+      detallQuadern: this.detallQuadern,
       logger,
     });
     this.optionsBanner = optionsBanner ?? new OptionsBanner({
       document,
+      onDashboard: (container) => this.dashboard.render(container),
       onListAgreements: (container) => this.llistaAcordsTest.render(container),
     });
   }

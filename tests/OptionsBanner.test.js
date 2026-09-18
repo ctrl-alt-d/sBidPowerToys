@@ -36,7 +36,8 @@ describe('OptionsBanner', () => {
     expect(overlay.querySelector('main.sbid-powertoys-options__dialog')).not.toBeNull();
     expect(overlay.querySelector('.sbid-powertoys-options__header')).not.toBeNull();
     expect(overlay.querySelector('.sbid-powertoys-options__title').textContent).toBe('sBidPowerToys');
-    expect(overlay.querySelector('.sbid-powertoys-options__menu-button').textContent).toBe('Llista acords (test)');
+    expect([...overlay.querySelectorAll('.sbid-powertoys-options__menu-button')].map(button => button.textContent))
+      .toEqual(['Dashboard', 'Llista acords (test)']);
     expect(overlay.querySelector('.sbid-powertoys-options__close').getAttribute('aria-label')).toBe('Tancar sBidPowerToys');
     expect(overlay.querySelector('.sbid-powertoys-options__close').textContent).toBe('×');
     expect(document.activeElement).toBe(overlay.querySelector('.sbid-powertoys-options__menu-button'));
@@ -66,6 +67,22 @@ describe('OptionsBanner', () => {
     expect(onListAgreements).toHaveBeenCalledTimes(1);
     expect(onListAgreements).toHaveBeenCalledWith(banner.content);
     expect(banner.overlay.contains(banner.content)).toBe(true);
+  });
+
+  it('delega el Dashboard al callback i manté el focus dins del diàleg', () => {
+    const onDashboard = jest.fn();
+    const banner = new OptionsBanner({ document, onDashboard });
+    banner.render();
+    banner.openOverlay();
+    expect(onDashboard).not.toHaveBeenCalled();
+    banner.dashboardButton.click();
+    expect(onDashboard).toHaveBeenCalledTimes(1);
+    expect(onDashboard).toHaveBeenCalledWith(banner.content);
+    banner.closeButton.focus();
+    banner.closeButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(banner.dashboardButton);
+    banner.dashboardButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
+    expect(document.activeElement).toBe(banner.closeButton);
   });
 
   it('deshabilita el botó quan la pàgina mostra el formulari d’inici de sessió', () => {
