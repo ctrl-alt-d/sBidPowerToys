@@ -1,8 +1,9 @@
 /** Mostra els acords del datasource sense dependre de la navegació de sBid. */
 export class LlistaAcordsTest {
-  constructor({ document, datasource, logger } = {}) {
+  constructor({ document, datasource, detallQuadern, logger } = {}) {
     this.document = document;
     this.datasource = datasource;
+    this.detallQuadern = detallQuadern;
     this.logger = logger;
     this.root = null;
     this.carregant = false;
@@ -24,6 +25,7 @@ export class LlistaAcordsTest {
 
   /** Munta el component al contenidor i consulta les dades en activar-lo. */
   render(container) {
+    this.detallQuadern?.desmunta();
     if (!this.root) {
       this.root = this.document.createElement('section');
       this.root.className = 'sbid-powertoys-acords';
@@ -42,6 +44,10 @@ export class LlistaAcordsTest {
             cursor: pointer;
           }
           .sbid-powertoys-acords button:disabled { opacity: 0.6; cursor: wait; }
+          .sbid-powertoys-acords button.sbid-powertoys-acords__quadern {
+            padding: 0; border: 0; background: transparent; text-decoration: underline;
+          }
+          .sbid-powertoys-acords__quadern:hover { color: #f0fdf4; }
           .sbid-powertoys-acords button:focus-visible,
           .sbid-powertoys-acords__resultats:focus-visible {
             outline: 2px solid #f0fdf4;
@@ -65,6 +71,7 @@ export class LlistaAcordsTest {
           }
         </style>
         <h3>Llista acords (test)</h3>
+        <p>Clica l’ID del quadern per consultar-ne les dades.</p>
         <button type="button">Actualitza els acords</button>
         <p role="status" aria-live="polite"></p>
         <p class="sbid-powertoys-acords__error" role="alert"></p>
@@ -126,7 +133,29 @@ export class LlistaAcordsTest {
     for (const acord of acords) {
       const row = body.insertRow();
       for (const [camp] of this.columnes) {
-        row.insertCell().textContent = acord[camp] ?? '—';
+        const cell = row.insertCell();
+        cell.textContent = acord[camp] ?? '—';
+        if (camp === 'quadern_id' && this.detallQuadern) {
+          const id = String(acord.quadern_id ?? '').trim();
+          if (/^\d+$/.test(id) && !/^0+$/.test(id)) {
+            const button = this.document.createElement('button');
+            button.type = 'button';
+            button.className = 'sbid-powertoys-acords__quadern';
+            button.textContent = id;
+            button.setAttribute('aria-label', `Veure el quadern ${id}`);
+            button.addEventListener('click', () => {
+              const container = this.root.parentElement;
+              this.detallQuadern.render(container, acord, () => {
+                this.detallQuadern.desmunta();
+                container.replaceChildren(this.root);
+                button.focus();
+              });
+            });
+            cell.replaceChildren(button);
+          } else {
+            cell.title = 'Aquest acord no té cap quadern disponible.';
+          }
+        }
       }
     }
     this.results.replaceChildren(table);

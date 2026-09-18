@@ -2,13 +2,15 @@
  * Injecta la botonera superior i l'overlay de les eines disponibles.
  */
 export class OptionsBanner {
-  constructor({ document, onListAgreements = () => {} } = {}) {
+  constructor({ document, onDashboard = () => {}, onListAgreements = () => {} } = {}) {
     this.document = document;
+    this.onDashboard = onDashboard;
     this.onListAgreements = onListAgreements;
     this.content = null;
     this.root = null;
     this.overlay = null;
     this.openButton = null;
+    this.dashboardButton = null;
     this.agreementsButton = null;
     this.closeButton = null;
   }
@@ -132,9 +134,11 @@ export class OptionsBanner {
           display: flex;
           flex: 1;
           flex-wrap: wrap;
-          justify-content: space-between;
+          justify-content: flex-start;
           gap: 8px;
         }
+
+        .sbid-powertoys-options__close { margin-left: auto; }
 
         .sbid-powertoys-options__menu-button,
         .sbid-powertoys-options__close {
@@ -159,7 +163,8 @@ export class OptionsBanner {
         <header class="sbid-powertoys-options__header">
           <h2 class="sbid-powertoys-options__title" id="sbid-powertoys-options-title">sBidPowerToys</h2>
           <nav class="sbid-powertoys-options__menu" aria-label="Opcions de sBidPowerToys">
-            <button class="sbid-powertoys-options__menu-button" type="button">Llista acords (test)</button>
+            <button class="sbid-powertoys-options__menu-button" data-action="dashboard" type="button">Dashboard</button>
+            <button class="sbid-powertoys-options__menu-button" data-action="acords" type="button">Llista acords (test)</button>
             <button class="sbid-powertoys-options__close" type="button" aria-label="Tancar sBidPowerToys"><span aria-hidden="true">×</span></button>
           </nav>
         </header>
@@ -169,12 +174,14 @@ export class OptionsBanner {
 
     this.document.body.append(this.root, this.overlay);
     this.openButton = this.root.querySelector('.sbid-powertoys-options__button');
-    this.agreementsButton = this.overlay.querySelector('.sbid-powertoys-options__menu-button');
+    this.dashboardButton = this.overlay.querySelector('[data-action="dashboard"]');
+    this.agreementsButton = this.overlay.querySelector('[data-action="acords"]');
     this.closeButton = this.overlay.querySelector('.sbid-powertoys-options__close');
     this.content = this.overlay.querySelector('.sbid-powertoys-options__content');
     this.updateButtonAvailability();
 
     this.openButton.addEventListener('click', () => this.openOverlay());
+    this.dashboardButton.addEventListener('click', () => this.onDashboard(this.content));
     this.agreementsButton.addEventListener('click', () => this.onListAgreements(this.content));
     this.closeButton.addEventListener('click', () => this.closeOverlay());
     this.overlay.addEventListener('click', (event) => {
@@ -200,7 +207,7 @@ export class OptionsBanner {
 
     this.overlay.hidden = false;
     this.openButton.setAttribute('aria-expanded', 'true');
-    this.agreementsButton.focus();
+    this.dashboardButton.focus();
   }
 
   closeOverlay() {

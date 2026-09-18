@@ -10,6 +10,18 @@ La implementació de referència és [acords.js](./acords.js). Abans de
 modificar-la, llegeix també [acords.md](./acords.md), que descriu el seu
 contracte i les particularitats dels formularis d’acords.
 
+[quaderns.js](./quaderns.js) consulta la fitxa inicial d'un quadern pel seu
+ID intern. [quaderns.md](./quaderns.md) en documenta el contracte, el programa
+opcional i els límits de la consulta.
+
+[llistaQuaderns.js](./llistaQuaderns.js) exporta `LlistaQuaderns`, que rep
+`acordsDatasource` i `quadernsDatasource` pel constructor. El mètode
+`llistaQuaderns()` retorna les fitxes dels quaderns presents als acords del
+curs actual i dels adjacents: deduplica per ID, omet els acords sense ID
+vàlid i aprofita el primer programa disponible per a cada quadern. Consulta
+les fitxes seqüencialment, sense memòria cau ni filtres per estat. Si falla
+una consulta, rebutja la promesa sense retornar una llista parcial.
+
 ## Investigar una operació abans d’implementar-la
 
 Identifica la seqüència que fa sBid: pàgina inicial, formulari, camps,

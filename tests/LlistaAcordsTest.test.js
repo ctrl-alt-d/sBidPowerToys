@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals';
 import { LlistaAcordsTest } from '../src/componentsUI/LlistaAcordsTest.js';
+import { DetallQuadern } from '../src/componentsUI/DetallQuadern.js';
 
 describe('LlistaAcordsTest', () => {
   let container;
@@ -106,5 +107,38 @@ describe('LlistaAcordsTest', () => {
     await component.carrega();
     expect(container.querySelector('[role="alert"]').textContent).toContain(html);
     expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('obre el quadern i torna a la mateixa llista sense consultar-la de nou, restaurant el focus', async () => {
+    const quaderns = { consultaQuadern: jest.fn().mockResolvedValue({ dades: {}, acords: [], qualificacio: {}, resolucions: '', reconeixements: '' }) };
+    const detallQuadern = new DetallQuadern({ document, datasource: quaderns });
+    component = new LlistaAcordsTest({ document, datasource, detallQuadern });
+    await component.render(container);
+    const table = container.querySelector('table');
+    const row = table.querySelector('tbody tr');
+    const button = row.cells[11].querySelector('button');
+    expect(row.cells[0].textContent).toBe('123');
+    expect(row.cells[0].querySelector('button, a')).toBeNull();
+    expect(button.type).toBe('button');
+    expect(button.textContent).toBe('456');
+    expect(button.getAttribute('aria-label')).toBe('Veure el quadern 456');
+    button.click();
+    await Promise.resolve();
+    expect(quaderns.consultaQuadern).toHaveBeenCalledWith('456', null);
+    expect(container.querySelector('h3').textContent).toContain('Quadern 456');
+    container.querySelector('[data-action="torna"]').click();
+    expect(container.querySelector('table')).toBe(table);
+    expect(document.activeElement).toBe(button);
+    expect(datasource.acordsActualsIAdjacents).toHaveBeenCalledTimes(1);
+  });
+
+  it('no ofereix obrir quaderns amb identificadors absents o invàlids', async () => {
+    const detallQuadern = { render: jest.fn(), desmunta: jest.fn() };
+    datasource.acordsActualsIAdjacents.mockResolvedValue([null, '', '0', 'abc'].map(quadern_id => ({ ...acord, quadern_id })));
+    component = new LlistaAcordsTest({ document, datasource, detallQuadern });
+    await component.render(container);
+    expect(container.querySelectorAll('tbody button')).toHaveLength(0);
+    expect(container.querySelector('tbody tr').cells[11].title).toContain('no té cap quadern');
+    expect(detallQuadern.render).not.toHaveBeenCalled();
   });
 });

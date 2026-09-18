@@ -44,4 +44,67 @@ describe('PowerToysController', () => {
     expect(acordsDatasource.acordsActualsIAdjacents).toHaveBeenCalledTimes(2);
     expect(content.querySelectorAll('section')).toHaveLength(1);
   });
+
+  it('connecta el Dashboard amb les fitxes i permet canviar d’eina mentre es carrega un detall', async () => {
+    const acordsDatasource = { acordsActualsIAdjacents: jest.fn().mockResolvedValue([
+      { quadern_id: '456', programa: '547', estat: 'En curs' },
+      { quadern_id: '456', programa: '547', estat: 'Finalitzat' },
+    ]) };
+    const fitxa = {
+      quadern_id: '456', programa: '547',
+      dades: { 'Alumne/a': 'Anna', Estudi: 'Informàtica', 'Estat Quadern': 'Qualificat' },
+      acords: [], qualificacio: {}, resolucions: '', reconeixements: '',
+    };
+    const quadernsDatasource = { consultaQuadern: jest.fn().mockResolvedValue(fitxa) };
+    const controller = new PowerToysController({ document, acordsDatasource, quadernsDatasource });
+    controller.initialize();
+    controller.optionsBanner.openButton.click();
+    expect(acordsDatasource.acordsActualsIAdjacents).not.toHaveBeenCalled();
+    controller.optionsBanner.dashboardButton.click();
+    // Espera la cadena asíncrona acords → fitxes → renderització.
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    const content = controller.optionsBanner.content;
+    expect(content.querySelector('h3').textContent).toBe('Dashboard');
+    expect(content.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(content.querySelector('h4').textContent).toBe('Informàtica');
+    expect(content.querySelector('h5').textContent).toBe('Qualificat');
+    expect(quadernsDatasource.consultaQuadern).toHaveBeenCalledTimes(1);
+
+    let resolve;
+    quadernsDatasource.consultaQuadern.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+    content.querySelector('tbody button').click();
+    expect(content.querySelector('h3').textContent).toBe('Quadern 456');
+    controller.optionsBanner.agreementsButton.click();
+    await Promise.resolve();
+    resolve(fitxa);
+    await Promise.resolve();
+    expect(content.querySelector('h3').textContent).toBe('Llista acords (test)');
+    controller.optionsBanner.dashboardButton.click();
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    expect(content.querySelector('h3').textContent).toBe('Dashboard');
+    expect(content.querySelectorAll('tbody tr')).toHaveLength(1);
+  });
+
+  it('connecta el detall amb el datasource de quaderns i permet activar la llista durant una consulta', async () => {
+    const acordsDatasource = { acordsActualsIAdjacents: jest.fn().mockResolvedValue([{ codi: '123', quadern_id: '456', programa: '547' }]) };
+    let resolve;
+    const quadernsDatasource = { consultaQuadern: jest.fn().mockReturnValue(new Promise(done => { resolve = done; })) };
+    const controller = new PowerToysController({ document, acordsDatasource, quadernsDatasource });
+    controller.initialize();
+    controller.optionsBanner.openButton.click();
+    controller.optionsBanner.agreementsButton.click();
+    await Promise.resolve();
+    expect(quadernsDatasource.consultaQuadern).not.toHaveBeenCalled();
+    const content = controller.optionsBanner.content;
+    content.querySelector('tbody button').click();
+    expect(quadernsDatasource.consultaQuadern).toHaveBeenCalledWith('456', '547');
+    expect(content.querySelector('h3').textContent).toContain('Quadern 456');
+    controller.optionsBanner.agreementsButton.click();
+    await Promise.resolve();
+    resolve({ dades: {}, acords: [], qualificacio: {}, resolucions: '', reconeixements: '' });
+    await Promise.resolve();
+    expect(content.querySelector('h3').textContent).toBe('Llista acords (test)');
+    expect(content.querySelector('[role="status"]').textContent).toBe('1 acord carregat.');
+    expect(content.querySelectorAll('tbody tr')).toHaveLength(1);
+  });
 });

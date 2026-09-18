@@ -1,0 +1,41 @@
+import { jest } from '@jest/globals';
+import { LlistaQuaderns } from '../src/datasources/llistaQuaderns.js';
+
+describe('LlistaQuaderns', () => {
+  let acordsDatasource;
+  let quadernsDatasource;
+  let datasource;
+
+  beforeEach(() => {
+    acordsDatasource = { acordsActualsIAdjacents: jest.fn().mockResolvedValue([]) };
+    quadernsDatasource = { consultaQuadern: jest.fn(async (id, programa) => ({ quadern_id: id, programa })) };
+    datasource = new LlistaQuaderns({ acordsDatasource, quadernsDatasource });
+  });
+
+  it('deduplica per quadern entre acords i cursos, conservant el programa disponible', async () => {
+    acordsDatasource.acordsActualsIAdjacents.mockResolvedValue([
+      { quadern_id: '123', programa: null, alumne: 'Anna', curs: '2026/2027' },
+      { quadern_id: '123', programa: '547', alumne: 'Anna', curs: '2025/2026' },
+      { quadern_id: '456', programa: ' ', alumne: 'Anna' },
+      { quadern_id: '123', programa: '547' },
+      ...[null, undefined, '', '0', '000', 'abc', '-1'].map(quadern_id => ({ quadern_id })),
+    ]);
+    expect(await datasource.llistaQuaderns()).toEqual([
+      { quadern_id: '123', programa: '547' }, { quadern_id: '456', programa: null },
+    ]);
+    expect(quadernsDatasource.consultaQuadern.mock.calls).toEqual([['123', '547'], ['456', null]]);
+  });
+
+  it('retorna una llista buida sense consultar fitxes si no hi ha acords', async () => {
+    expect(await datasource.llistaQuaderns()).toEqual([]);
+    expect(quadernsDatasource.consultaQuadern).not.toHaveBeenCalled();
+  });
+
+  it('propaga els errors de cerca i no presenta resultats parcials si falla una fitxa', async () => {
+    acordsDatasource.acordsActualsIAdjacents.mockRejectedValueOnce(new Error('Sessió caducada'));
+    await expect(datasource.llistaQuaderns()).rejects.toThrow('Sessió caducada');
+    acordsDatasource.acordsActualsIAdjacents.mockResolvedValue([{ quadern_id: '123' }, { quadern_id: '456' }]);
+    quadernsDatasource.consultaQuadern.mockResolvedValueOnce({ quadern_id: '123' }).mockRejectedValueOnce(new Error('Error 456'));
+    await expect(datasource.llistaQuaderns()).rejects.toThrow('Error 456');
+  });
+});
