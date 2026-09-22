@@ -122,8 +122,12 @@ export class Quaderns {
     const camps = [];
     for (const label of element?.querySelectorAll('label') ?? []) {
       const valor = label.nextElementSibling;
-      const estatic = valor?.matches('.form-control-static') ? valor : valor?.querySelector('.form-control-static');
-      if (estatic) camps.push([this.text(label).replace(/:+$/, ''), this.text(estatic)]);
+      const estatic = valor?.matches('.form-control-static, .form-control-plaintext')
+        ? valor
+        : valor?.querySelector('.form-control-static, .form-control-plaintext');
+      // La interfície nova usa text pla, i alguns camps només contenen un span.
+      const contingut = estatic ?? valor;
+      if (contingut) camps.push([this.text(label).replace(/:+$/, ''), this.text(contingut)]);
     }
     return Object.fromEntries(camps);
   }

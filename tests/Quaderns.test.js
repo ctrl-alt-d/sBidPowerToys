@@ -13,6 +13,13 @@ const capcalera = `
   ${camp('Alumne/a', 'Alumne &amp; exemple<div class="modal">Nom duplicat</div>')}
   ${camp('Estudi', '<span>Informàtica</span>')}
   <div><label>Hores:</label><div><p class="form-control-static">515h</p></div></div>`;
+// Estructura Bootstrap 5 de la captura 2026-09-22_162649-new-cuadern.
+const capcaleraBootstrap5 = `
+  <div class="row mb-3"><label class="col-sm-2 col-form-label">Estat Quadern:</label><div class="col-sm-4"><p class="form-control-plaintext">Pendent</p></div></div>
+  <div class="row mb-3"><label class="col-sm-2 col-form-label">Alumne/a:</label><div class="col-sm-4"><p class="form-control-plaintext"><a>Alumne &amp; exemple</a><div class="modal">Nom duplicat</div></p></div></div>
+  <div class="row mb-3"><label class="col-sm-2 col-form-label">Estudi:</label><div class="col-sm-10"><p class="form-control-plaintext">Informàtica</p></div></div>
+  <div class="row mb-3"><label class="col-sm-2 col-form-label">Data primera matricula:</label><div class="col-sm-4"><p class="form-control-plaintext">2024/2025</p></div><label class="col-sm-2 col-form-label">Hores curriculars de l'estada a l'empresa:</label><div class="col-sm-4 d-flex align-items-center"><span class="me-2">515h</span></div></div>
+  <div class="row mb-3"><label class="col-sm-2 col-form-label">Exempció:</label><div class="col-sm-4 d-flex align-items-center"><p class="form-control-plaintext">0%</p></div></div>`;
 // Estructura dels comptadors de la captura 2026-09-18_104517-quadern-no-finalitzat.
 const comptadors = `
   <div class="row">
@@ -73,6 +80,18 @@ describe('Quaderns', () => {
       resolucions: 'Sense resolucions', reconeixements: 'Sense reconeixements',
     });
     expect(origen.documentElement.outerHTML).toBe(html);
+  });
+
+  it('extreu la capçalera Bootstrap 5 amb text pla i valors dins d’un span', () => {
+    const html = fitxa.replace(capcalera, capcaleraBootstrap5);
+    expect(new Quaderns().extreuQuadern(parseja(html), '123').dades).toEqual({
+      'Estat Quadern': 'Pendent',
+      'Alumne/a': 'Alumne & exemple',
+      Estudi: 'Informàtica',
+      'Data primera matricula': '2024/2025',
+      "Hores curriculars de l'estada a l'empresa": '515h',
+      Exempció: '0%',
+    });
   });
 
   it('retorna els quatre comptadors numèrics de la pestanya d’acords en consultar', async () => {
