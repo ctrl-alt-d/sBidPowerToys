@@ -27,20 +27,27 @@ La versió es defineix a `build/version.js`.
 
 ## Interfície
 
-Els components reutilitzen el Bootstrap 5 que carrega sBid per als modals,
-botons, graelles, taules, targetes i barres de progrés. El userscript no inclou
-una còpia pròpia de Bootstrap; el CSS específic es limita al posicionament de
-la botonera i de l’overlay.
+Els components utilitzen CSS propi amb classes prefixades amb
+`sbid-powertoys-`. El userscript no depèn del Bootstrap ni dels estils que
+carregui sBid: defineix el modal, els botons, les graelles, les taules, les
+targetes i les barres de progrés. El mateix CSS adapta el dashboard i el detall
+del quadern a pantalles estretes.
 
 ## Dashboard
 
-«Dashboard» és la primera opció del menú, seguida de «Llista acords (test)».
+En obrir sBidPowerToys es carrega directament el «Dashboard». La barra de
+progrés mostra quants quaderns s’han carregat respecte del total. «Veure
+acords» queda disponible com a acció secundària de la capçalera.
 Mostra una taula per estat i estudi amb les columnes **Alumne**, **Hores** i
 **Hores informades**, ordenada alfabèticament pel nom de l’alumne. Les taules
 de l’estat «Pendent» van primer, la resta d’estats al mig i «Qualificat» al
 final. La capçalera de cada taula indica l’estudi i l’estat. Clicar el nom obre la fitxa del
 quadern; «Torna a la llista de quaderns» recupera la llista i la posició sense
 recarregar-la.
+
+En pantalles estretes, cada fila del dashboard es transforma en una targeta
+amb les etiquetes de camp visibles. La resta de taules mantenen desplaçament
+horitzontal i la capçalera reorganitza les accions per aprofitar l’amplada.
 
 La columna «Hores» mostra les hores curriculars, l'exempció i el total a
 realitzar (hores informades + hores restants per informar), així com les hores
@@ -57,9 +64,10 @@ vegada encara que tingui diversos acords; es conserven els diferents
 quaderns d’un mateix alumne i tots els estats. L’estudi, l’alumne i l’estat
 es llegeixen de la fitxa del quadern, no de l’acord.
 
-Les dades es consulten en prémer «Dashboard» o «Actualitza els quaderns».
+Les dades es consulten en obrir sBidPowerToys, en prémer «Dashboard» o
+«Actualitza els quaderns».
 Si falla una consulta, es mostra un error i es pot reintentar. Tancar i
-reobrir l’overlay conserva la vista.
+reobrir l’overlay torna al Dashboard i n’actualitza les dades.
 
 ## Datasource d’acords
 
@@ -88,13 +96,13 @@ una crida posterior torna a consultar sBid. El límit per navegació és de
 30 segons, configurable amb `timeoutMs` al constructor. Els errors rebutgen
 la promesa, sense retornar resultats parcials.
 
-El botó «Llista acords (test)» de sBidPowerToys activa el component
+El botó secundari «Veure acords» de sBidPowerToys activa el component
 `src/componentsUI/LlistaAcordsTest.js`. Mostra tots els camps en una taula
 amb desplaçament, el nombre d’acords i els estats de càrrega, resultat buit
 i error. «Actualitza els acords» torna a consultar el datasource i permet
-reintentar després d’un error. No es consulta fins que s’activa la llista;
-tancar i reobrir l’overlay conserva el resultat. Tornar a prémer l’opció
-del menú actualitza les dades.
+reintentar després d’un error. La llista no fa la seva consulta addicional
+fins que s’activa «Veure acords». Tornar a prémer l’opció del menú actualitza
+les dades.
 
 Les consultes comparteixen
 la sessió del navegador i poden modificar l’estat de cerca mantingut per

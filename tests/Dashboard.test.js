@@ -40,19 +40,20 @@ describe('Dashboard', () => {
     const estats = ['Pendent', 'Obert', 'Qualificat', 'Pendent', 'Obert', 'Tancat', 'Qualificat'];
     expect([...container.querySelectorAll('h4')].map(el => el.textContent)).toEqual(estudis);
     expect([...container.querySelectorAll('h5')].map(el => el.textContent)).toEqual(estats);
-    expect([...container.querySelector('h5').classList]).toEqual(expect.arrayContaining(['card-header', 'h6', 'mb-0']));
+    expect(container.querySelector('h5').classList).toContain('sbid-powertoys-dashboard__group-title');
     const tables = container.querySelectorAll('table');
     for (const [index, table] of [...tables].entries()) {
-      expect([...table.classList]).toEqual(expect.arrayContaining([
-        'table', 'table-striped', 'table-hover', 'table-bordered', 'align-middle',
-      ]));
-      expect(table.parentElement.classList).toContain('table-responsive');
+      expect(table.classList).toContain('sbid-powertoys-table');
+      expect(table.parentElement.classList).toContain('sbid-powertoys-table-region');
       expect(table.getAttribute('aria-label')).toBe([
         'Quaderns de Administració · Pendent', 'Quaderns de Administració · Obert', 'Quaderns de Administració · Qualificat',
         'Quaderns de Informàtica · Pendent', 'Quaderns de Informàtica · Obert',
         'Quaderns de Informàtica · Tancat', 'Quaderns de Informàtica · Qualificat',
       ][index]);
       expect([...table.querySelectorAll('th')].map(el => el.textContent)).toEqual([
+        'Alumne', 'Dates i incidències', 'Hores', 'Hores informades',
+      ]);
+      expect([...table.querySelector('tbody tr').cells].map(cell => cell.dataset.label)).toEqual([
         'Alumne', 'Dates i incidències', 'Hores', 'Hores informades',
       ]);
     }
@@ -83,19 +84,19 @@ describe('Dashboard', () => {
       .toEqual(['Hores curriculars', 'Exempció', 'Total a realitzar', 'Hores pendents de validar']);
     expect([...cells[2].querySelectorAll('dd')].map(el => el.textContent)).toEqual(['600h', '15%', '515 h', '44 h ⚠️']);
     const definitionList = cells[2].querySelector('dl');
-    expect([...definitionList.classList]).toEqual(expect.arrayContaining(['row', 'g-1', 'mb-0']));
-    expect([...definitionList.querySelector('dt').classList]).toEqual(expect.arrayContaining(['col-7', 'fw-normal']));
-    expect([...definitionList.querySelector('dd').classList]).toEqual(expect.arrayContaining(['col-5', 'fw-bold']));
+    expect(definitionList.classList).toContain('sbid-powertoys-dashboard__hours-list');
+    expect(definitionList.querySelector('dt').className).toBe('');
+    expect(definitionList.querySelector('dd').className).toBe('');
     const resums = cells[3].querySelectorAll('span');
     expect([...resums].map(el => el.textContent)).toEqual(['316 h informades', '199 h pendents d’informar']);
     expect(resums[0].className).toBe(resums[1].className);
     expect(getComputedStyle(resums[0]).fontSize).toBe(getComputedStyle(resums[1]).fontSize);
     expect(cells[3].querySelector('small').textContent).toBe('61,36%');
-    const bars = container.querySelectorAll('[role="progressbar"]');
+    const bars = cells[3].querySelectorAll('[role="progressbar"]');
     expect(bars).toHaveLength(1);
     expect([Number(bars[0].getAttribute('aria-valuenow')), Number(bars[0].getAttribute('aria-valuemax'))])
       .toEqual([316, 515]);
-    expect(bars[0].querySelector('.progress-bar').style.width).toBe(`${100 * 316 / 515}%`);
+    expect(bars[0].querySelector('.sbid-powertoys-progress__bar').style.width).toBe(`${100 * 316 / 515}%`);
     expect(bars[0].getAttribute('aria-valuetext')).toBe('316 de 515 h informades; 199 h pendents');
     expect(bars[0].getAttribute('aria-label')).toContain('Anna · Quadern 2090297');
   });
@@ -156,7 +157,7 @@ describe('Dashboard', () => {
     const cells = container.querySelector('tbody tr').cells;
     expect(cells[2].querySelectorAll('dd')[1].textContent).toBe('0%');
     expect(cells[2].querySelectorAll('dd')[3].textContent).toBe('0 h');
-    expect(container.querySelector('[role="progressbar"]')).toBeNull();
+    expect(cells[3].querySelector('[role="progressbar"]')).toBeNull();
   });
 
   it.each([0, 40, 40.01, 44, null, undefined, NaN, Infinity])(
@@ -212,6 +213,38 @@ describe('Dashboard', () => {
     resolve([fitxa('123', 'Anna', 'Informàtica')]);
     await pending;
     expect(container.textContent).toBe('Una altra eina');
+  });
+
+  it('mostra una fase inicial i actualitza el progrés segons els quaderns carregats', async () => {
+    let resolve;
+    let onProgress;
+    datasource.llistaQuaderns.mockImplementation(callback => {
+      onProgress = callback;
+      return new Promise(done => { resolve = done; });
+    });
+
+    const pending = component.render(container);
+    const loading = container.querySelector('.sbid-powertoys-dashboard__carrega');
+    const progress = loading.querySelector('[role="progressbar"]');
+    const bar = progress.querySelector('.sbid-powertoys-progress__bar');
+    expect(loading.hidden).toBe(false);
+    expect(progress.hasAttribute('aria-valuenow')).toBe(false);
+    expect(progress.getAttribute('aria-valuetext')).toBe('Cercant els quaderns disponibles');
+    expect(bar.style.width).toBe('100%');
+
+    onProgress({ carregats: 0, total: 3 });
+    expect(progress.getAttribute('aria-valuenow')).toBe('0');
+    expect(progress.getAttribute('aria-valuemax')).toBe('3');
+    expect(bar.style.width).toBe('0%');
+    expect(loading.textContent).toContain('0 de 3');
+
+    onProgress({ carregats: 2, total: 3 });
+    expect(progress.getAttribute('aria-valuenow')).toBe('2');
+    expect(progress.getAttribute('aria-valuetext')).toBe('2 de 3 quaderns carregats');
+    expect(bar.style.width).toBe(`${200 / 3}%`);
+    resolve([]);
+    await pending;
+    expect(loading.hidden).toBe(true);
   });
 
   it('mostra l’estat buit, els errors i permet actualitzar sense conservar dades antigues', async () => {

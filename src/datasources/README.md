@@ -16,11 +16,13 @@ opcional i els límits de la consulta.
 
 [llistaQuaderns.js](./llistaQuaderns.js) exporta `LlistaQuaderns`, que rep
 `acordsDatasource` i `quadernsDatasource` pel constructor. El mètode
-`llistaQuaderns()` retorna les fitxes dels quaderns presents als acords del
-curs actual i dels adjacents: deduplica per ID, omet els acords sense ID
-vàlid i aprofita el primer programa disponible per a cada quadern. Consulta
-les fitxes seqüencialment, sense memòria cau ni filtres per estat. Si falla
-una consulta, rebutja la promesa sense retornar una llista parcial.
+`llistaQuaderns(onProgress)` retorna les fitxes dels quaderns presents als
+acords del curs actual i dels adjacents: deduplica per ID, omet els acords
+sense ID vàlid i aprofita el primer programa disponible per a cada quadern.
+El callback opcional rep `{ carregats, total }` abans de la primera fitxa i
+després de cadascuna. Consulta les fitxes seqüencialment, sense memòria cau
+ni filtres per estat. Si falla una consulta, rebutja la promesa sense
+retornar una llista parcial.
 
 ## Investigar una operació abans d’implementar-la
 

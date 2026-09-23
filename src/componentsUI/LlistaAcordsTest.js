@@ -28,15 +28,15 @@ export class LlistaAcordsTest {
     this.detallQuadern?.desmunta();
     if (!this.root) {
       this.root = this.document.createElement('section');
-      this.root.className = 'sbid-powertoys-acords container-fluid px-0';
-      this.root.setAttribute('aria-label', 'Llista acords (test)');
+      this.root.className = 'sbid-powertoys-acords';
+      this.root.setAttribute('aria-label', 'Llista d’acords');
       this.root.innerHTML = `
-        <h3 class="h4 mb-2">Llista acords (test)</h3>
-        <p class="mb-3">Clica l’ID del quadern per consultar-ne les dades.</p>
-        <button class="btn btn-primary" type="button">Actualitza els acords</button>
-        <p class="small text-muted my-3" role="status" aria-live="polite"></p>
-        <p class="sbid-powertoys-acords__error text-danger fw-bold my-3" role="alert"></p>
-        <div class="sbid-powertoys-acords__resultats table-responsive" role="region" aria-label="Resultats dels acords"></div>
+        <h3>Acords</h3>
+        <p class="sbid-powertoys-acords__intro">Clica l’ID del quadern per consultar-ne les dades.</p>
+        <button class="sbid-powertoys-button sbid-powertoys-button--primary" type="button">Actualitza els acords</button>
+        <p class="sbid-powertoys-status" role="status" aria-live="polite"></p>
+        <p class="sbid-powertoys-acords__error sbid-powertoys-error" role="alert"></p>
+        <div class="sbid-powertoys-acords__resultats sbid-powertoys-table-region" role="region" aria-label="Resultats dels acords"></div>
       `;
       this.refreshButton = this.root.querySelector('button');
       this.status = this.root.querySelector('[role="status"]');
@@ -82,9 +82,9 @@ export class LlistaAcordsTest {
   /** Les dades de sBid s'insereixen com a text, mai com a HTML. */
   mostraAcords(acords) {
     const table = this.document.createElement('table');
-    table.className = 'table table-striped table-hover table-bordered align-middle mb-0';
+    table.className = 'sbid-powertoys-table';
     const caption = table.createCaption();
-    caption.className = 'caption-top';
+    caption.className = 'sbid-powertoys-table__caption';
     caption.textContent = 'Acords del curs actual i dels cursos adjacents disponibles';
     const header = table.createTHead().insertRow();
     for (const [, titol] of this.columnes) {
@@ -104,7 +104,7 @@ export class LlistaAcordsTest {
           if (/^\d+$/.test(id) && !/^0+$/.test(id)) {
             const button = this.document.createElement('button');
             button.type = 'button';
-            button.className = 'sbid-powertoys-acords__quadern btn btn-link p-0';
+            button.className = 'sbid-powertoys-acords__quadern sbid-powertoys-button sbid-powertoys-button--link';
             button.textContent = id;
             button.setAttribute('aria-label', `Veure el quadern ${id}`);
             button.addEventListener('click', () => {

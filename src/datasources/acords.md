@@ -5,7 +5,7 @@ de [llista-acords.py](../../tools/src/llista-acords.py). El patró general
 del datasource està explicat al [README d’aquest directori](./README.md).
 La classe no renderitza UI. El controlador la injecta al component
 [`LlistaAcordsTest`](../componentsUI/LlistaAcordsTest.js), que la consulta
-quan s’activa «Llista acords (test)» o es prem el botó d’actualització.
+quan s’activa «Veure acords» o es prem el botó d’actualització.
 
 ## Ús i resultat
 

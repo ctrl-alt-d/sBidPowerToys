@@ -12,14 +12,14 @@ export class DetallQuadern {
     this.desmunta();
     this.acord = acord;
     this.root = this.document.createElement('section');
-    this.root.className = 'sbid-powertoys-quadern container-fluid px-0';
+    this.root.className = 'sbid-powertoys-quadern';
     this.root.setAttribute('aria-label', 'Detall del quadern');
     this.root.innerHTML = `
-      <button class="btn btn-outline-secondary" type="button" data-action="torna">← Torna a la llista d’acords</button>
-      <h3 class="h4 mt-4 mb-3"></h3>
-      <p class="small text-muted my-3" role="status" aria-live="polite"></p>
-      <p class="sbid-powertoys-quadern__error text-danger fw-bold my-3" role="alert"></p>
-      <button class="btn btn-primary mb-3" type="button" data-action="reintenta" hidden disabled>Torna-ho a intentar</button>
+      <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary" type="button" data-action="torna">← Torna a la llista d’acords</button>
+      <h3></h3>
+      <p class="sbid-powertoys-status" role="status" aria-live="polite"></p>
+      <p class="sbid-powertoys-quadern__error sbid-powertoys-error" role="alert"></p>
+      <button class="sbid-powertoys-button sbid-powertoys-button--primary" type="button" data-action="reintenta" hidden disabled>Torna-ho a intentar</button>
       <div class="sbid-powertoys-quadern__contingut" aria-busy="true"></div>
     `;
     this.root.querySelector('h3').textContent = `Quadern ${acord.quadern_id}${acord.codi ? ` · Acord ${acord.codi}` : ''}`;
@@ -81,7 +81,7 @@ export class DetallQuadern {
     this.mostraCamps('Dades del quadern', quadern.dades);
     this.mostraProgres(quadern);
     const heading = this.document.createElement('h4');
-    heading.className = 'h5 mt-4 mb-3';
+    heading.className = 'sbid-powertoys-quadern__heading';
     heading.textContent = 'Acords del quadern';
     this.content.append(heading);
     if (!quadern.acords.length) {
@@ -90,14 +90,14 @@ export class DetallQuadern {
       this.content.append(empty);
     } else {
       const region = this.document.createElement('div');
-      region.className = 'sbid-powertoys-quadern__taula table-responsive';
+      region.className = 'sbid-powertoys-quadern__taula sbid-powertoys-table-region';
       region.setAttribute('role', 'region');
       region.setAttribute('aria-label', 'Acords de tots els cursos del quadern');
       region.tabIndex = 0;
       const table = this.document.createElement('table');
-      table.className = 'table table-striped table-hover table-bordered align-middle mb-0';
+      table.className = 'sbid-powertoys-table';
       const caption = table.createCaption();
-      caption.className = 'caption-top';
+      caption.className = 'sbid-powertoys-table__caption';
       caption.textContent = `${quadern.acords.length} acords · Tots els cursos disponibles`;
       const columns = [
         ['curs', 'Curs'], ['document', 'Document'], ['dates', 'Dates i incidències'],
@@ -114,8 +114,8 @@ export class DetallQuadern {
       for (const acord of quadern.acords) {
         const row = body.insertRow();
         const estat = String(acord?.estat ?? '').trim();
-        if (estat === 'En curs') row.classList.add('sbid-powertoys-quadern__acord--en-curs', 'table-success', 'fw-bold');
-        if (estat === 'Anul·lat') row.classList.add('sbid-powertoys-quadern__acord--anullat', 'text-decoration-line-through');
+        if (estat === 'En curs') row.classList.add('sbid-powertoys-quadern__acord--en-curs');
+        if (estat === 'Anul·lat') row.classList.add('sbid-powertoys-quadern__acord--anullat');
         for (const [field] of columns) {
           if (field === 'dades_reals' || field === 'dades_estimades') {
             row.insertCell().textContent = Number.isFinite(acord[field])
@@ -132,10 +132,10 @@ export class DetallQuadern {
     for (const [field, label] of [['resolucions', 'Resolucions'], ['reconeixements', 'Reconeixements']]) {
       if (!quadern[field]) continue;
       const title = this.document.createElement('h4');
-      title.className = 'h5 mt-4 mb-3';
+      title.className = 'sbid-powertoys-quadern__heading';
       title.textContent = label;
       const text = this.document.createElement('p');
-      text.className = 'text-break';
+      text.className = 'sbid-powertoys-quadern__text';
       text.textContent = quadern[field];
       this.content.append(title, text);
     }
@@ -157,15 +157,15 @@ export class DetallQuadern {
   /** Mostra les hores informades i el progrés sobre el total a realitzar. */
   mostraProgres(quadern) {
     const section = this.document.createElement('section');
-    section.className = 'sbid-powertoys-quadern__progres mt-4';
+    section.className = 'sbid-powertoys-quadern__progres';
     const heading = this.document.createElement('h4');
-    heading.className = 'h5 mb-3';
+    heading.className = 'sbid-powertoys-quadern__heading';
     heading.textContent = 'Hores informades';
     const { hores_informades: completades, hores_restants_per_informar: restants } = quadern;
     const format = new Intl.NumberFormat('ca', { maximumFractionDigits: 2 });
     for (const [hores, etiqueta] of [[completades, 'informades'], [restants, 'pendents d’informar']]) {
       const resum = this.document.createElement('span');
-      resum.className = 'sbid-powertoys-quadern__hores d-block mt-1';
+      resum.className = 'sbid-powertoys-quadern__hores';
       resum.textContent = `${this.formatHores(hores)} ${etiqueta}`;
       section.append(resum);
     }
@@ -174,7 +174,7 @@ export class DetallQuadern {
       const total = this.totalHores(quadern);
       if (Number.isFinite(total) && total > 0) {
         const progress = this.document.createElement('div');
-        progress.className = 'progress mt-2';
+        progress.className = 'sbid-powertoys-progress';
         progress.setAttribute('role', 'progressbar');
         progress.setAttribute('aria-valuemin', '0');
         progress.setAttribute('aria-valuemax', String(total));
@@ -182,10 +182,10 @@ export class DetallQuadern {
         progress.setAttribute('aria-label', `Hores informades · ${quadern.dades['Alumne/a']} · Quadern ${quadern.quadern_id}`);
         progress.setAttribute('aria-valuetext', `${format.format(completades)} de ${format.format(total)} h informades; ${format.format(restants)} h pendents`);
         const bar = this.document.createElement('div');
-        bar.className = 'progress-bar';
+        bar.className = 'sbid-powertoys-progress__bar';
         bar.style.width = `${100 * completades / total}%`;
         const percentatge = this.document.createElement('small');
-        percentatge.className = 'sbid-powertoys-quadern__hores d-block mt-1';
+        percentatge.className = 'sbid-powertoys-quadern__hores';
         percentatge.textContent = `${format.format(100 * completades / total)}%`;
         progress.append(bar);
         section.append(progress, percentatge);
@@ -198,18 +198,18 @@ export class DetallQuadern {
   mostraCamps(titol, camps) {
     if (!Object.keys(camps).length) return;
     const heading = this.document.createElement('h4');
-    heading.className = 'h5 mt-4 mb-3';
+    heading.className = 'sbid-powertoys-quadern__heading';
     heading.textContent = titol;
     const list = this.document.createElement('dl');
-    list.className = 'row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3';
+    list.className = 'sbid-powertoys-quadern__fields';
     for (const [label, value] of Object.entries(camps)) {
       const group = this.document.createElement('div');
-      group.className = 'col';
+      group.className = 'sbid-powertoys-quadern__field';
       const term = this.document.createElement('dt');
-      term.className = 'border rounded-top bg-light px-3 pt-3 pb-1';
+      term.className = 'sbid-powertoys-quadern__field-label';
       term.textContent = label;
       const description = this.document.createElement('dd');
-      description.className = 'border border-top-0 rounded-bottom px-3 pt-1 pb-3 mb-0 text-break';
+      description.className = 'sbid-powertoys-quadern__field-value';
       description.textContent = value || '—';
       group.append(term, description);
       list.append(group);

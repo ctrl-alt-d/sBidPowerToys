@@ -41,13 +41,9 @@ describe('DetallQuadern', () => {
     expect(rows[1].cells[5].textContent).toBe('—');
     expect(rows[1].cells[6].textContent).toBe('—');
     expect(container.querySelector('tbody button, tbody a')).toBeNull();
-    expect([...container.querySelector('table').classList]).toEqual(expect.arrayContaining([
-      'table', 'table-striped', 'table-hover', 'table-bordered', 'align-middle',
-    ]));
-    expect(container.querySelector('table').parentElement.classList).toContain('table-responsive');
-    expect([...container.querySelector('dl').classList]).toEqual(expect.arrayContaining([
-      'row', 'row-cols-1', 'row-cols-md-2', 'row-cols-xl-3',
-    ]));
+    expect(container.querySelector('table').classList).toContain('sbid-powertoys-table');
+    expect(container.querySelector('table').parentElement.classList).toContain('sbid-powertoys-table-region');
+    expect(container.querySelector('dl').classList).toContain('sbid-powertoys-quadern__fields');
     expect(container.textContent).toContain(quadern.resolucions);
     expect(container.textContent).toContain(quadern.reconeixements);
     expect(container.querySelector('[aria-busy]').getAttribute('aria-busy')).toBe('false');
@@ -82,8 +78,8 @@ describe('DetallQuadern', () => {
     const progress = container.querySelector('[role="progressbar"]');
     expect([Number(progress.getAttribute('aria-valuenow')), Number(progress.getAttribute('aria-valuemax'))])
       .toEqual([316, 515]);
-    expect(progress.classList).toContain('progress');
-    expect(progress.querySelector('.progress-bar').style.width).toBe(`${100 * 316 / 515}%`);
+    expect(progress.classList).toContain('sbid-powertoys-progress');
+    expect(progress.querySelector('.sbid-powertoys-progress__bar').style.width).toBe(`${100 * 316 / 515}%`);
     expect(progress.getAttribute('aria-valuetext')).toBe('316 de 515 h informades; 199 h pendents');
     expect(progress.getAttribute('aria-label')).toContain('Anna Exemple · Quadern 456');
     expect(container.querySelector('.sbid-powertoys-quadern__progres h4').textContent).toBe('Hores informades');
