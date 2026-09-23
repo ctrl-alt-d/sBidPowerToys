@@ -13,45 +13,14 @@ export class Dashboard {
     this.detallQuadern.desmunta();
     if (!this.root) {
       this.root = this.document.createElement('section');
-      this.root.className = 'sbid-powertoys-dashboard';
+      this.root.className = 'sbid-powertoys-dashboard container-fluid px-0';
       this.root.setAttribute('aria-label', 'Dashboard');
       this.root.innerHTML = `
-        <style>
-          .sbid-powertoys-dashboard { color: #dcfce7; font: inherit; }
-          .sbid-powertoys-dashboard h3, .sbid-powertoys-dashboard h4, .sbid-powertoys-dashboard h5 { color: #f0fdf4; margin: 0 0 12px; }
-          .sbid-powertoys-dashboard section { margin-top: 24px; }
-          .sbid-powertoys-dashboard section section { margin-top: 16px; }
-          .sbid-powertoys-dashboard h5 { font-size: 1.1em; }
-          .sbid-powertoys-dashboard button {
-            padding: 6px 12px; border: 1px solid #4ade80; border-radius: 4px;
-            background: #111827; color: #bbf7d0; font: inherit; cursor: pointer;
-          }
-          .sbid-powertoys-dashboard button:disabled { opacity: 0.6; cursor: wait; }
-          .sbid-powertoys-dashboard button:hover { background: #166534; }
-          .sbid-powertoys-dashboard button:focus-visible,
-          .sbid-powertoys-dashboard [tabindex]:focus-visible { outline: 2px solid #f0fdf4; outline-offset: 2px; }
-          .sbid-powertoys-dashboard button.sbid-powertoys-dashboard__alumne {
-            padding: 0; border: 0; background: transparent; text-decoration: underline; text-align: left;
-          }
-          .sbid-powertoys-dashboard__alumne:hover { color: #f0fdf4; }
-          .sbid-powertoys-dashboard__error { color: #fca5a5; }
-          .sbid-powertoys-dashboard__taula { overflow: auto; }
-          .sbid-powertoys-dashboard table { width: 100%; border-collapse: collapse; font: inherit; color: inherit; }
-          .sbid-powertoys-dashboard th, .sbid-powertoys-dashboard td {
-            border: 1px solid #334155; padding: 8px 12px; text-align: left; overflow-wrap: anywhere;
-          }
-          .sbid-powertoys-dashboard th { background: #172033; color: #f0fdf4; }
-          .sbid-powertoys-dashboard progress { display: block; width: 100%; min-width: 160px; margin-top: 6px; accent-color: #4ade80; }
-          .sbid-powertoys-dashboard__hores { display: block; margin-top: 4px; }
-          .sbid-powertoys-dashboard dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; }
-          .sbid-powertoys-dashboard dt { grid-column: 1; font-weight: normal; }
-          .sbid-powertoys-dashboard dd { grid-column: 2; margin: 0; font-weight: bold; }
-        </style>
-        <h3>Dashboard</h3>
-        <p>Quaderns dels acords del curs actual i dels cursos adjacents. Clica l’alumne per veure el quadern.</p>
-        <button type="button">Actualitza els quaderns</button>
-        <p role="status" aria-live="polite"></p>
-        <p class="sbid-powertoys-dashboard__error" role="alert"></p>
+        <h3 class="h4 mb-2">Dashboard</h3>
+        <p class="mb-3">Quaderns dels acords del curs actual i dels cursos adjacents. Clica l’alumne per veure el quadern.</p>
+        <button class="btn btn-primary" type="button">Actualitza els quaderns</button>
+        <p class="small text-muted my-3" role="status" aria-live="polite"></p>
+        <p class="sbid-powertoys-dashboard__error text-danger fw-bold my-3" role="alert"></p>
         <div class="sbid-powertoys-dashboard__resultats"></div>
       `;
       this.refreshButton = this.root.querySelector('button');
@@ -103,20 +72,25 @@ export class Dashboard {
     const prioritat = estat => estat === 'Pendent' ? 0 : estat === 'Qualificat' ? 2 : 1;
     for (const [estudi, estats] of [...estudis].sort(([a], [b]) => ordre.compare(a, b))) {
       const studySection = this.document.createElement('section');
+      studySection.className = 'mb-4';
       const studyHeading = this.document.createElement('h4');
+      studyHeading.className = 'h5 mb-3';
       studyHeading.textContent = estudi;
       studySection.append(studyHeading);
       for (const [estat, grup] of [...estats]
         .sort(([a], [b]) => prioritat(a) - prioritat(b) || ordre.compare(a, b))) {
         const section = this.document.createElement('section');
+        section.className = 'card mb-3';
         const heading = this.document.createElement('h5');
+        heading.className = 'card-header h6 mb-0';
         heading.textContent = estat;
         const region = this.document.createElement('div');
-        region.className = 'sbid-powertoys-dashboard__taula';
+        region.className = 'sbid-powertoys-dashboard__taula table-responsive';
         region.setAttribute('role', 'region');
         region.setAttribute('aria-label', `Quaderns de ${estudi} · ${estat}`);
         region.tabIndex = 0;
         const table = this.document.createElement('table');
+        table.className = 'table table-striped table-hover table-bordered align-middle mb-0';
         table.setAttribute('aria-label', `Quaderns de ${estudi} · ${estat}`);
         const header = table.createTHead().insertRow();
         for (const label of ['Alumne', 'Dates i incidències', 'Hores', 'Hores informades']) {
@@ -132,7 +106,7 @@ export class Dashboard {
           const row = body.insertRow();
           const button = this.document.createElement('button');
           button.type = 'button';
-          button.className = 'sbid-powertoys-dashboard__alumne';
+          button.className = 'sbid-powertoys-dashboard__alumne btn btn-link p-0 text-start';
           button.textContent = quadern.dades['Alumne/a'] || '—';
           button.setAttribute('aria-label', `${button.textContent}: veure el quadern ${quadern.quadern_id}`);
           button.addEventListener('click', () => {
@@ -181,6 +155,7 @@ export class Dashboard {
 
   mostraHores(cell, quadern) {
     const list = this.document.createElement('dl');
+    list.className = 'row g-1 mb-0';
     for (const [etiqueta, valor] of [
       ['Hores curriculars', quadern.dades["Hores curriculars de l'estada a l'empresa"]],
       ['Exempció', quadern.dades.Exempció],
@@ -188,8 +163,10 @@ export class Dashboard {
       ['Hores pendents de validar', this.formatHores(quadern.hores_restants_per_validar)],
     ]) {
       const term = this.document.createElement('dt');
+      term.className = 'col-7 fw-normal';
       term.textContent = etiqueta;
       const description = this.document.createElement('dd');
+      description.className = 'col-5 fw-bold mb-0';
       description.textContent = valor ?? '—';
       if (description.textContent.trim() === '') description.textContent = '—';
       if (etiqueta === 'Hores pendents de validar'
@@ -212,22 +189,28 @@ export class Dashboard {
     const format = new Intl.NumberFormat('ca', { maximumFractionDigits: 2 });
     for (const [hores, etiqueta] of [[completades, 'informades'], [restants, 'pendents d’informar']]) {
       const resum = this.document.createElement('span');
-      resum.className = 'sbid-powertoys-dashboard__hores';
+      resum.className = 'sbid-powertoys-dashboard__hores d-block mt-1';
       resum.textContent = `${this.formatHores(hores)} ${etiqueta}`;
       cell.append(resum);
     }
     if (!Number.isFinite(completades) || !Number.isFinite(restants) || completades < 0 || restants < 0) return;
     const total = this.totalHores(quadern);
     if (!Number.isFinite(total) || total <= 0) return;
-    const progress = this.document.createElement('progress');
-    progress.max = total;
-    progress.value = completades;
+    const progress = this.document.createElement('div');
+    progress.className = 'progress mt-2';
+    progress.setAttribute('role', 'progressbar');
+    progress.setAttribute('aria-valuemin', '0');
+    progress.setAttribute('aria-valuemax', String(total));
+    progress.setAttribute('aria-valuenow', String(completades));
     progress.setAttribute('aria-label', `Hores informades · ${quadern.dades['Alumne/a']} · Quadern ${quadern.quadern_id}`);
     progress.setAttribute('aria-valuetext', `${format.format(completades)} de ${format.format(total)} h informades; ${format.format(restants)} h pendents`);
+    const bar = this.document.createElement('div');
+    bar.className = 'progress-bar';
+    bar.style.width = `${100 * completades / total}%`;
     const percentatge = this.document.createElement('small');
-    percentatge.className = 'sbid-powertoys-dashboard__hores';
+    percentatge.className = 'sbid-powertoys-dashboard__hores d-block mt-1';
     percentatge.textContent = `${format.format(100 * completades / total)}%`;
-    progress.textContent = percentatge.textContent;
+    progress.append(bar);
     cell.append(progress, percentatge);
   }
 

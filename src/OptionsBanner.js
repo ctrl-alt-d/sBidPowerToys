@@ -21,7 +21,7 @@ export class OptionsBanner {
     }
 
     this.root = this.document.createElement('div');
-    this.root.className = 'sbid-powertoys-options';
+    this.root.className = 'sbid-powertoys-options d-flex justify-content-center p-2 p-sm-3';
     this.root.innerHTML = `
       <style>
         .sbid-powertoys-options {
@@ -30,145 +30,47 @@ export class OptionsBanner {
           right: 0;
           left: 0;
           z-index: 2147483646;
-          display: flex;
-          justify-content: center;
-          box-sizing: border-box;
-          padding: 12px;
           pointer-events: none;
-          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-        }
-
-        .sbid-powertoys-options__button,
-        .sbid-powertoys-options__menu-button,
-        .sbid-powertoys-options__close {
-          border: 1px solid #4ade80;
-          border-radius: 4px;
-          background: #111827;
-          color: #bbf7d0;
-          cursor: pointer;
-          font: inherit;
-          pointer-events: auto;
         }
 
         .sbid-powertoys-options__button {
-          padding: 8px 12px;
-          box-shadow: 0 5px 18px rgba(0, 0, 0, 0.35);
-        }
-
-        .sbid-powertoys-options__button:disabled {
-          cursor: not-allowed;
-          background: #374151;
-          color: #9ca3af;
-          box-shadow: none;
-        }
-
-        .sbid-powertoys-options__button:not(:disabled):hover,
-        .sbid-powertoys-options__menu-button:hover,
-        .sbid-powertoys-options__close:hover {
-          background: #166534;
-          color: #f0fdf4;
-        }
-
-        .sbid-powertoys-options__button:focus-visible,
-        .sbid-powertoys-options__menu-button:focus-visible,
-        .sbid-powertoys-options__close:focus-visible {
-          outline: 2px solid #f0fdf4;
-          outline-offset: 2px;
-          background: #166534;
-          color: #f0fdf4;
-        }
-
-        .sbid-powertoys-options__overlay {
-          position: fixed;
-          inset: 0;
-          z-index: 2147483647;
-          display: grid;
-          place-items: center;
-          background: rgba(3, 7, 18, 0.94);
-          color: #dcfce7;
           pointer-events: auto;
         }
 
+        .sbid-powertoys-options__overlay {
+          inset: 0;
+          z-index: 2147483647;
+          background: rgba(0, 0, 0, 0.5);
+        }
+
         .sbid-powertoys-options__overlay[hidden] {
-          display: none;
+          display: none !important;
         }
 
         .sbid-powertoys-options__dialog {
-          box-sizing: border-box;
-          display: flex;
-          flex-direction: column;
-          overflow: auto;
-          width: 100%;
-          height: 100%;
-          border: 1px solid #22c55e;
-          border-radius: 6px;
-          background: #0b1220;
-          box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-          padding: 32px;
-        }
-
-        .sbid-powertoys-options__dialog::before {
-          content: '> sbid-powertoys';
-          display: block;
-          margin-bottom: 18px;
-          color: #4ade80;
-          font-size: 12px;
-        }
-
-        .sbid-powertoys-options__title {
-          margin: 0;
-          color: #f0fdf4;
-          font-size: 20px;
-          font-weight: 600;
-        }
-
-        .sbid-powertoys-options__header {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          justify-content: space-between;
-          gap: 16px;
-        }
-
-        .sbid-powertoys-options__menu {
-          display: flex;
-          flex: 1;
-          flex-wrap: wrap;
-          justify-content: flex-start;
-          gap: 8px;
-        }
-
-        .sbid-powertoys-options__close { margin-left: auto; }
-
-        .sbid-powertoys-options__menu-button,
-        .sbid-powertoys-options__close {
-          padding: 4px 8px;
-        }
-
-        .sbid-powertoys-options__content {
-          min-height: 0;
-          margin-top: 24px;
-          overflow: auto;
+          max-width: none;
         }
       </style>
-      <button class="sbid-powertoys-options__button" type="button" aria-controls="sbid-powertoys-options-overlay" aria-expanded="false">sBidPowerToys</button>
+      <button class="sbid-powertoys-options__button btn btn-primary shadow-sm" type="button" aria-controls="sbid-powertoys-options-overlay" aria-expanded="false">sBidPowerToys</button>
     `;
 
     this.overlay = this.document.createElement('div');
     this.overlay.id = 'sbid-powertoys-options-overlay';
-    this.overlay.className = 'sbid-powertoys-options__overlay';
+    this.overlay.className = 'sbid-powertoys-options__overlay modal show d-block';
     this.overlay.hidden = true;
     this.overlay.innerHTML = `
-      <main class="sbid-powertoys-options__dialog" role="dialog" aria-modal="true" aria-labelledby="sbid-powertoys-options-title">
-        <header class="sbid-powertoys-options__header">
-          <h2 class="sbid-powertoys-options__title" id="sbid-powertoys-options-title">sBidPowerToys</h2>
-          <nav class="sbid-powertoys-options__menu" aria-label="Opcions de sBidPowerToys">
-            <button class="sbid-powertoys-options__menu-button" data-action="dashboard" type="button">Dashboard</button>
-            <button class="sbid-powertoys-options__menu-button" data-action="acords" type="button">Llista acords (test)</button>
-            <button class="sbid-powertoys-options__close" type="button" aria-label="Tancar sBidPowerToys"><span aria-hidden="true">×</span></button>
-          </nav>
-        </header>
-        <div class="sbid-powertoys-options__content"></div>
+      <main class="sbid-powertoys-options__dialog modal-dialog modal-fullscreen modal-dialog-scrollable m-0" role="dialog" aria-modal="true" aria-labelledby="sbid-powertoys-options-title">
+        <div class="modal-content">
+          <header class="sbid-powertoys-options__header modal-header flex-wrap gap-2">
+            <h2 class="sbid-powertoys-options__title modal-title fs-5" id="sbid-powertoys-options-title">sBidPowerToys</h2>
+            <nav class="sbid-powertoys-options__menu d-flex flex-wrap gap-2 ms-sm-auto" aria-label="Opcions de sBidPowerToys">
+              <button class="sbid-powertoys-options__menu-button btn btn-outline-primary" data-action="dashboard" type="button">Dashboard</button>
+              <button class="sbid-powertoys-options__menu-button btn btn-outline-primary" data-action="acords" type="button">Llista acords (test)</button>
+            </nav>
+            <button class="sbid-powertoys-options__close btn-close ms-auto ms-sm-2" type="button" aria-label="Tancar sBidPowerToys"></button>
+          </header>
+          <div class="sbid-powertoys-options__content modal-body"></div>
+        </div>
       </main>
     `;
 

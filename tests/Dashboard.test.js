@@ -40,10 +40,13 @@ describe('Dashboard', () => {
     const estats = ['Pendent', 'Obert', 'Qualificat', 'Pendent', 'Obert', 'Tancat', 'Qualificat'];
     expect([...container.querySelectorAll('h4')].map(el => el.textContent)).toEqual(estudis);
     expect([...container.querySelectorAll('h5')].map(el => el.textContent)).toEqual(estats);
-    expect(getComputedStyle(container.querySelector('h5')).fontSize)
-      .toBe('1.1em');
+    expect([...container.querySelector('h5').classList]).toEqual(expect.arrayContaining(['card-header', 'h6', 'mb-0']));
     const tables = container.querySelectorAll('table');
     for (const [index, table] of [...tables].entries()) {
+      expect([...table.classList]).toEqual(expect.arrayContaining([
+        'table', 'table-striped', 'table-hover', 'table-bordered', 'align-middle',
+      ]));
+      expect(table.parentElement.classList).toContain('table-responsive');
       expect(table.getAttribute('aria-label')).toBe([
         'Quaderns de Administració · Pendent', 'Quaderns de Administració · Obert', 'Quaderns de Administració · Qualificat',
         'Quaderns de Informàtica · Pendent', 'Quaderns de Informàtica · Obert',
@@ -80,15 +83,19 @@ describe('Dashboard', () => {
       .toEqual(['Hores curriculars', 'Exempció', 'Total a realitzar', 'Hores pendents de validar']);
     expect([...cells[2].querySelectorAll('dd')].map(el => el.textContent)).toEqual(['600h', '15%', '515 h', '44 h ⚠️']);
     const definitionList = cells[2].querySelector('dl');
-    expect(getComputedStyle(definitionList).display).toBe('grid');
+    expect([...definitionList.classList]).toEqual(expect.arrayContaining(['row', 'g-1', 'mb-0']));
+    expect([...definitionList.querySelector('dt').classList]).toEqual(expect.arrayContaining(['col-7', 'fw-normal']));
+    expect([...definitionList.querySelector('dd').classList]).toEqual(expect.arrayContaining(['col-5', 'fw-bold']));
     const resums = cells[3].querySelectorAll('span');
     expect([...resums].map(el => el.textContent)).toEqual(['316 h informades', '199 h pendents d’informar']);
     expect(resums[0].className).toBe(resums[1].className);
     expect(getComputedStyle(resums[0]).fontSize).toBe(getComputedStyle(resums[1]).fontSize);
     expect(cells[3].querySelector('small').textContent).toBe('61,36%');
-    const bars = container.querySelectorAll('progress');
+    const bars = container.querySelectorAll('[role="progressbar"]');
     expect(bars).toHaveLength(1);
-    expect([bars[0].value, bars[0].max]).toEqual([316, 515]);
+    expect([Number(bars[0].getAttribute('aria-valuenow')), Number(bars[0].getAttribute('aria-valuemax'))])
+      .toEqual([316, 515]);
+    expect(bars[0].querySelector('.progress-bar').style.width).toBe(`${100 * 316 / 515}%`);
     expect(bars[0].getAttribute('aria-valuetext')).toBe('316 de 515 h informades; 199 h pendents');
     expect(bars[0].getAttribute('aria-label')).toContain('Anna · Quadern 2090297');
   });
@@ -133,9 +140,10 @@ describe('Dashboard', () => {
         ? `${new Intl.NumberFormat('ca').format(completades + restants)} h` : '—',
       '—',
     ]);
-    const bar = cells[3].querySelector('progress');
-    if (valors) expect([bar.value, bar.max]).toEqual(valors);
-    else expect(bar).toBeNull();
+    const bar = cells[3].querySelector('[role="progressbar"]');
+    if (valors) {
+      expect([Number(bar.getAttribute('aria-valuenow')), Number(bar.getAttribute('aria-valuemax'))]).toEqual(valors);
+    } else expect(bar).toBeNull();
     expect(container.textContent).not.toMatch(/NaN|Infinity/);
   });
 
@@ -148,7 +156,7 @@ describe('Dashboard', () => {
     const cells = container.querySelector('tbody tr').cells;
     expect(cells[2].querySelectorAll('dd')[1].textContent).toBe('0%');
     expect(cells[2].querySelectorAll('dd')[3].textContent).toBe('0 h');
-    expect(container.querySelector('progress')).toBeNull();
+    expect(container.querySelector('[role="progressbar"]')).toBeNull();
   });
 
   it.each([0, 40, 40.01, 44, null, undefined, NaN, Infinity])(

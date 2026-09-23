@@ -25,6 +25,13 @@ Tampermonkey durant el desenvolupament.
 
 La versió es defineix a `build/version.js`.
 
+## Interfície
+
+Els components reutilitzen el Bootstrap 5 que carrega sBid per als modals,
+botons, graelles, taules, targetes i barres de progrés. El userscript no inclou
+una còpia pròpia de Bootstrap; el CSS específic es limita al posicionament de
+la botonera i de l’overlay.
+
 ## Dashboard
 
 «Dashboard» és la primera opció del menú, seguida de «Llista acords (test)».

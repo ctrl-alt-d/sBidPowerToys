@@ -19,27 +19,30 @@ describe('OptionsBanner', () => {
     expect(button.getAttribute('aria-controls')).toBe('sbid-powertoys-options-overlay');
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(overlay.hidden).toBe(true);
+    expect([...root.classList]).toEqual(expect.arrayContaining(['d-flex', 'justify-content-center', 'p-sm-3']));
+    expect([...button.classList]).toEqual(expect.arrayContaining(['btn', 'btn-primary', 'shadow-sm']));
+    expect([...overlay.classList]).toEqual(expect.arrayContaining(['modal', 'show', 'd-block']));
     expect(root.querySelector('style').textContent).toContain('top: 0;');
     expect(root.querySelector('style').textContent).toContain('right: 0;');
     expect(root.querySelector('style').textContent).toContain('left: 0;');
     expect(root.querySelector('style').textContent).toContain('pointer-events: none;');
     expect(root.querySelector('style').textContent).toContain('inset: 0;');
-    expect(root.querySelector('style').textContent).toContain('width: 100%;');
-    expect(root.querySelector('style').textContent).toContain('height: 100%;');
-    expect(root.querySelector('style').textContent).toContain('justify-content: space-between;');
     expect(overlay.parentElement).toBe(document.body);
 
     button.click();
 
     expect(overlay.hidden).toBe(false);
     expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(overlay.querySelector('main.sbid-powertoys-options__dialog')).not.toBeNull();
-    expect(overlay.querySelector('.sbid-powertoys-options__header')).not.toBeNull();
+    expect([...overlay.querySelector('main.sbid-powertoys-options__dialog').classList])
+      .toEqual(expect.arrayContaining(['modal-dialog', 'modal-fullscreen', 'modal-dialog-scrollable']));
+    expect(overlay.querySelector('.modal-content')).not.toBeNull();
+    expect(overlay.querySelector('.sbid-powertoys-options__header').classList).toContain('modal-header');
     expect(overlay.querySelector('.sbid-powertoys-options__title').textContent).toBe('sBidPowerToys');
     expect([...overlay.querySelectorAll('.sbid-powertoys-options__menu-button')].map(button => button.textContent))
       .toEqual(['Dashboard', 'Llista acords (test)']);
     expect(overlay.querySelector('.sbid-powertoys-options__close').getAttribute('aria-label')).toBe('Tancar sBidPowerToys');
-    expect(overlay.querySelector('.sbid-powertoys-options__close').textContent).toBe('×');
+    expect(overlay.querySelector('.sbid-powertoys-options__close').classList).toContain('btn-close');
+    expect(overlay.querySelector('.sbid-powertoys-options__content').classList).toContain('modal-body');
     expect(document.activeElement).toBe(overlay.querySelector('.sbid-powertoys-options__menu-button'));
   });
 
