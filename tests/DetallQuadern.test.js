@@ -93,8 +93,45 @@ describe('DetallQuadern', () => {
     expect(container.querySelector('h3').textContent).toBe('Quadern 456');
     const back = container.querySelector('[data-action="torna"]');
     expect(back.textContent).toBe('← Torna a la llista de quaderns');
+    expect(container.querySelector('.sbid-powertoys-quadern__navegacio').hidden).toBe(true);
     back.click();
     expect(onTorna).toHaveBeenCalledTimes(1);
+  });
+
+  it('mostra la navegació entre alumnes veïns quan es demana i hi passa', async () => {
+    const anterior = jest.fn();
+    const seguent = jest.fn();
+    await component.render(container, quadern, jest.fn(), {
+      navegacio: {
+        anterior: { etiqueta: 'Anna', onClick: anterior },
+        seguent: { etiqueta: 'Bernat', onClick: seguent },
+      },
+      enfoca: 'seguent',
+    });
+    const nav = container.querySelector('.sbid-powertoys-quadern__navegacio');
+    expect(nav.hidden).toBe(false);
+    const botoAnterior = container.querySelector('[data-action="anterior"]');
+    const botoSeguent = container.querySelector('[data-action="seguent"]');
+    expect(botoAnterior.textContent).toBe('← Anna');
+    expect(botoAnterior.getAttribute('aria-label')).toBe('Alumne anterior: ← Anna');
+    expect(botoSeguent.textContent).toBe('Bernat →');
+    expect(document.activeElement).toBe(botoSeguent);
+    botoAnterior.click();
+    expect(anterior).toHaveBeenCalledTimes(1);
+    botoSeguent.click();
+    expect(seguent).toHaveBeenCalledTimes(1);
+  });
+
+  it('amaga la navegació als extrems i quan no se’n demana', async () => {
+    await component.render(container, quadern, jest.fn(), {
+      navegacio: { anterior: { etiqueta: 'Anna', onClick: jest.fn() }, seguent: null },
+    });
+    expect(container.querySelector('[data-action="anterior"]').hidden).toBe(false);
+    expect(container.querySelector('[data-action="seguent"]').hidden).toBe(true);
+    expect(document.activeElement).toBe(container.querySelector('[data-action="torna"]'));
+
+    await component.render(container, quadern, jest.fn(), { navegacio: null });
+    expect(container.querySelector('.sbid-powertoys-quadern__navegacio').hidden).toBe(true);
   });
 
   it('indica la càrrega, no duplica la consulta i permet tornar sense esperar-la', async () => {

@@ -8,7 +8,11 @@ export class DetallQuadern {
     this.consulta = 0;
   }
 
-  render(container, acord, onTorna, { textTorna = '← Torna a la llista d’acords' } = {}) {
+  render(container, acord, onTorna, {
+    textTorna = '← Torna a la llista d’acords',
+    navegacio = null,
+    enfoca = 'torna',
+  } = {}) {
     this.desmunta();
     this.acord = acord;
     this.root = this.document.createElement('section');
@@ -26,6 +30,7 @@ export class DetallQuadern {
         .sbid-powertoys-quadern button:focus-visible,
         .sbid-powertoys-quadern [tabindex]:focus-visible { outline: 2px solid #f0fdf4; outline-offset: 2px; }
         .sbid-powertoys-quadern [hidden] { display: none; }
+        .sbid-powertoys-quadern__navegacio { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
         .sbid-powertoys-quadern__error { color: #fca5a5; }
         .sbid-powertoys-quadern dl {
           display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
@@ -49,6 +54,10 @@ export class DetallQuadern {
         .sbid-powertoys-quadern__acord--anullat td { text-decoration: line-through; }
       </style>
       <button type="button" data-action="torna">← Torna a la llista d’acords</button>
+      <div class="sbid-powertoys-quadern__navegacio" hidden>
+        <button type="button" data-action="anterior" hidden></button>
+        <button type="button" data-action="seguent" hidden></button>
+      </div>
       <h3></h3>
       <p role="status" aria-live="polite"></p>
       <p class="sbid-powertoys-quadern__error" role="alert"></p>
@@ -64,8 +73,20 @@ export class DetallQuadern {
     const back = this.root.querySelector('[data-action="torna"]');
     back.textContent = textTorna;
     back.addEventListener('click', onTorna);
+    const nav = this.root.querySelector('.sbid-powertoys-quadern__navegacio');
+    for (const [accio, prefix, suffix] of [['anterior', '← ', ''], ['seguent', '', ' →']]) {
+      const dades = navegacio?.[accio];
+      if (!dades) continue;
+      const boto = nav.querySelector(`[data-action="${accio}"]`);
+      boto.hidden = false;
+      boto.textContent = `${prefix}${dades.etiqueta}${suffix}`;
+      boto.setAttribute('aria-label', `${accio === 'anterior' ? 'Alumne anterior' : 'Alumne següent'}: ${boto.textContent}`);
+      boto.addEventListener('click', dades.onClick);
+      nav.hidden = false;
+    }
     container.replaceChildren(this.root);
-    back.focus();
+    const desti = this.root.querySelector(`[data-action="${enfoca}"]:not([hidden])`);
+    (desti ?? back).focus();
     return this.carrega();
   }
 
