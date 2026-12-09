@@ -113,5 +113,7 @@ Als acords, `hores_reals_estimades` se substitueix per `dades_reals` i
 `dades_estimades`, amb unitat d'hores. Per exemple, `44h/204h` retorna
 `dades_reals: 44, dades_estimades: 204`; `176h` retorna
 `dades_reals: 176, dades_estimades: null`; `-` retorna tots dos a `null`.
-Els zeros es conserven i s'admeten decimals amb punt o coma (`35,5h` es
-converteix en `35.5`). La capçalera `dades` conserva els textos originals.
+Els zeros es conserven, s'admeten decimals amb punt o coma (`35,5h` es
+converteix en `35.5`) i el format hores i minuts (`89h 15min` es converteix
+en `89.25`; s'accepta també `89h15min` i `89 h 15 min`). Un valor només amb
+minuts (`15min`) o incomplet (`89h 15`) és `null`. La capçalera `dades` conserva els textos originals.
