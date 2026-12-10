@@ -36,6 +36,11 @@ describe('LlistaAcordsTest', () => {
       '30/06/2027', 'Anna Exemple', 'Empresa', '—', '', '456',
     ]);
     expect(rows[1].cells[0].textContent).toBe('789');
+    expect(container.querySelector('table').classList).toContain('sbid-powertoys-table');
+    expect(container.querySelector('table').parentElement.classList).toContain('sbid-powertoys-table-region');
+    expect([...container.querySelector('button').classList]).toEqual(expect.arrayContaining([
+      'sbid-powertoys-button', 'sbid-powertoys-button--primary',
+    ]));
     expect(container.querySelector('[role="status"]').textContent).toBe('2 acords carregats.');
     expect(container.querySelector('[role="region"]').getAttribute('aria-busy')).toBe('false');
   });

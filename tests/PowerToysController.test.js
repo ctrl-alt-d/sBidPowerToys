@@ -20,28 +20,31 @@ describe('PowerToysController', () => {
     });
   });
 
-  it('connecta el botó amb el component i consulta el datasource només en activar la llista', async () => {
+  it('carrega el Dashboard en obrir i manté la llista d’acords com a opció secundària', async () => {
     const acordsDatasource = { acordsActualsIAdjacents: jest.fn().mockResolvedValue([]) };
     const controller = new PowerToysController({ document, acordsDatasource });
     controller.initialize();
     controller.optionsBanner.openButton.click();
-    expect(acordsDatasource.acordsActualsIAdjacents).not.toHaveBeenCalled();
+    expect(acordsDatasource.acordsActualsIAdjacents).toHaveBeenCalledTimes(1);
+    expect(controller.optionsBanner.content.querySelector('h3').textContent).toBe('Dashboard');
 
     controller.optionsBanner.agreementsButton.click();
     await Promise.resolve();
 
     const content = controller.optionsBanner.content;
-    expect(acordsDatasource.acordsActualsIAdjacents).toHaveBeenCalledTimes(1);
-    expect(content.querySelector('h3').textContent).toBe('Llista acords (test)');
+    expect(acordsDatasource.acordsActualsIAdjacents).toHaveBeenCalledTimes(2);
+    expect(content.querySelector('h3').textContent).toBe('Acords');
     expect(content.querySelector('[role="status"]').textContent).toBe('No s’ha trobat cap acord.');
+    for (let i = 0; i < 5; i += 1) await Promise.resolve();
 
     controller.optionsBanner.closeButton.click();
     controller.optionsBanner.openButton.click();
-    expect(acordsDatasource.acordsActualsIAdjacents).toHaveBeenCalledTimes(1);
+    expect(acordsDatasource.acordsActualsIAdjacents).toHaveBeenCalledTimes(3);
+    expect(content.querySelector('h3').textContent).toBe('Dashboard');
 
     controller.optionsBanner.agreementsButton.click();
     await Promise.resolve();
-    expect(acordsDatasource.acordsActualsIAdjacents).toHaveBeenCalledTimes(2);
+    expect(acordsDatasource.acordsActualsIAdjacents).toHaveBeenCalledTimes(4);
     expect(content.querySelectorAll('section')).toHaveLength(1);
   });
 
@@ -59,8 +62,7 @@ describe('PowerToysController', () => {
     const controller = new PowerToysController({ document, acordsDatasource, quadernsDatasource });
     controller.initialize();
     controller.optionsBanner.openButton.click();
-    expect(acordsDatasource.acordsActualsIAdjacents).not.toHaveBeenCalled();
-    controller.optionsBanner.dashboardButton.click();
+    expect(acordsDatasource.acordsActualsIAdjacents).toHaveBeenCalledTimes(1);
     // Espera la cadena asíncrona acords → fitxes → renderització.
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
     const content = controller.optionsBanner.content;
@@ -78,7 +80,7 @@ describe('PowerToysController', () => {
     await Promise.resolve();
     resolve(fitxa);
     await Promise.resolve();
-    expect(content.querySelector('h3').textContent).toBe('Llista acords (test)');
+    expect(content.querySelector('h3').textContent).toBe('Acords');
     controller.optionsBanner.dashboardButton.click();
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
     expect(content.querySelector('h3').textContent).toBe('Dashboard');
@@ -94,16 +96,17 @@ describe('PowerToysController', () => {
     controller.optionsBanner.openButton.click();
     controller.optionsBanner.agreementsButton.click();
     await Promise.resolve();
-    expect(quadernsDatasource.consultaQuadern).not.toHaveBeenCalled();
+    expect(quadernsDatasource.consultaQuadern).toHaveBeenCalledTimes(1);
     const content = controller.optionsBanner.content;
     content.querySelector('tbody button').click();
     expect(quadernsDatasource.consultaQuadern).toHaveBeenCalledWith('456', '547');
+    expect(quadernsDatasource.consultaQuadern).toHaveBeenCalledTimes(2);
     expect(content.querySelector('h3').textContent).toContain('Quadern 456');
     controller.optionsBanner.agreementsButton.click();
     await Promise.resolve();
     resolve({ dades: {}, acords: [], qualificacio: {}, resolucions: '', reconeixements: '' });
     await Promise.resolve();
-    expect(content.querySelector('h3').textContent).toBe('Llista acords (test)');
+    expect(content.querySelector('h3').textContent).toBe('Acords');
     expect(content.querySelector('[role="status"]').textContent).toBe('1 acord carregat.');
     expect(content.querySelectorAll('tbody tr')).toHaveLength(1);
   });

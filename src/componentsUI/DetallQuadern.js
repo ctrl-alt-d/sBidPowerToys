@@ -19,49 +19,15 @@ export class DetallQuadern {
     this.root.className = 'sbid-powertoys-quadern';
     this.root.setAttribute('aria-label', 'Detall del quadern');
     this.root.innerHTML = `
-      <style>
-        .sbid-powertoys-quadern { color: #dcfce7; font: inherit; }
-        .sbid-powertoys-quadern h3, .sbid-powertoys-quadern h4 { color: #f0fdf4; margin: 20px 0 12px; }
-        .sbid-powertoys-quadern button {
-          padding: 6px 12px; border: 1px solid #4ade80; border-radius: 4px;
-          background: #111827; color: #bbf7d0; font: inherit; cursor: pointer;
-        }
-        .sbid-powertoys-quadern button:hover { background: #166534; }
-        .sbid-powertoys-quadern button:focus-visible,
-        .sbid-powertoys-quadern [tabindex]:focus-visible { outline: 2px solid #f0fdf4; outline-offset: 2px; }
-        .sbid-powertoys-quadern [hidden] { display: none; }
-        .sbid-powertoys-quadern__navegacio { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
-        .sbid-powertoys-quadern__error { color: #fca5a5; }
-        .sbid-powertoys-quadern dl {
-          display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-          gap: 16px; padding: 16px; background: #172033; border: 1px solid #334155;
-        }
-        .sbid-powertoys-quadern dt { color: #bbf7d0; font-weight: bold; }
-        .sbid-powertoys-quadern dd { margin: 4px 0 0; overflow-wrap: anywhere; }
-        .sbid-powertoys-quadern__taula { overflow: auto; max-height: 55vh; }
-        .sbid-powertoys-quadern table { width: 100%; border-collapse: collapse; color: inherit; font: inherit; }
-        .sbid-powertoys-quadern caption { text-align: left; padding: 8px 0; color: inherit; }
-        .sbid-powertoys-quadern th, .sbid-powertoys-quadern td {
-          border: 1px solid #334155; padding: 8px 12px; text-align: left; vertical-align: top; min-width: 100px;
-        }
-        .sbid-powertoys-quadern th { position: sticky; top: 0; background: #172033; color: #f0fdf4; }
-        .sbid-powertoys-quadern p { overflow-wrap: anywhere; }
-        .sbid-powertoys-quadern progress {
-          display: block; width: 100%; min-width: 220px; margin-top: 6px; accent-color: #4ade80;
-        }
-        .sbid-powertoys-quadern__hores { display: block; margin-top: 4px; }
-        .sbid-powertoys-quadern__acord--en-curs td { font-weight: bold; background: #14532d; }
-        .sbid-powertoys-quadern__acord--anullat td { text-decoration: line-through; }
-      </style>
-      <button type="button" data-action="torna">← Torna a la llista d’acords</button>
+      <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary" type="button" data-action="torna">← Torna a la llista d’acords</button>
       <div class="sbid-powertoys-quadern__navegacio" hidden>
-        <button type="button" data-action="anterior" hidden></button>
-        <button type="button" data-action="seguent" hidden></button>
+        <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary" type="button" data-action="anterior" hidden></button>
+        <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary" type="button" data-action="seguent" hidden></button>
       </div>
       <h3></h3>
-      <p role="status" aria-live="polite"></p>
-      <p class="sbid-powertoys-quadern__error" role="alert"></p>
-      <button type="button" data-action="reintenta" hidden disabled>Torna-ho a intentar</button>
+      <p class="sbid-powertoys-status" role="status" aria-live="polite"></p>
+      <p class="sbid-powertoys-quadern__error sbid-powertoys-error" role="alert"></p>
+      <button class="sbid-powertoys-button sbid-powertoys-button--primary" type="button" data-action="reintenta" hidden disabled>Torna-ho a intentar</button>
       <div class="sbid-powertoys-quadern__contingut" aria-busy="true"></div>
     `;
     this.root.querySelector('h3').textContent = `Quadern ${acord.quadern_id}${acord.codi ? ` · Acord ${acord.codi}` : ''}`;
@@ -135,6 +101,7 @@ export class DetallQuadern {
     this.mostraCamps('Dades del quadern', quadern.dades);
     this.mostraProgres(quadern);
     const heading = this.document.createElement('h4');
+    heading.className = 'sbid-powertoys-quadern__heading';
     heading.textContent = 'Acords del quadern';
     this.content.append(heading);
     if (!quadern.acords.length) {
@@ -143,12 +110,15 @@ export class DetallQuadern {
       this.content.append(empty);
     } else {
       const region = this.document.createElement('div');
-      region.className = 'sbid-powertoys-quadern__taula';
+      region.className = 'sbid-powertoys-quadern__taula sbid-powertoys-table-region';
       region.setAttribute('role', 'region');
       region.setAttribute('aria-label', 'Acords de tots els cursos del quadern');
       region.tabIndex = 0;
       const table = this.document.createElement('table');
-      table.createCaption().textContent = `${quadern.acords.length} acords · Tots els cursos disponibles`;
+      table.className = 'sbid-powertoys-table';
+      const caption = table.createCaption();
+      caption.className = 'sbid-powertoys-table__caption';
+      caption.textContent = `${quadern.acords.length} acords · Tots els cursos disponibles`;
       const columns = [
         ['curs', 'Curs'], ['document', 'Document'], ['dates', 'Dates i incidències'],
         ['estat', 'Estat'], ['dades_reals', 'Hores reals'], ['dades_estimades', 'Hores estimades'], ['accions', 'Accions disponibles a sBid'],
@@ -182,8 +152,10 @@ export class DetallQuadern {
     for (const [field, label] of [['resolucions', 'Resolucions'], ['reconeixements', 'Reconeixements']]) {
       if (!quadern[field]) continue;
       const title = this.document.createElement('h4');
+      title.className = 'sbid-powertoys-quadern__heading';
       title.textContent = label;
       const text = this.document.createElement('p');
+      text.className = 'sbid-powertoys-quadern__text';
       text.textContent = quadern[field];
       this.content.append(title, text);
     }
@@ -207,6 +179,7 @@ export class DetallQuadern {
     const section = this.document.createElement('section');
     section.className = 'sbid-powertoys-quadern__progres';
     const heading = this.document.createElement('h4');
+    heading.className = 'sbid-powertoys-quadern__heading';
     heading.textContent = 'Hores informades';
     const { hores_informades: completades, hores_restants_per_informar: restants } = quadern;
     const format = new Intl.NumberFormat('ca', { maximumFractionDigits: 2 });
@@ -220,15 +193,21 @@ export class DetallQuadern {
       && completades >= 0 && restants >= 0) {
       const total = this.totalHores(quadern);
       if (Number.isFinite(total) && total > 0) {
-        const progress = this.document.createElement('progress');
-        progress.max = total;
-        progress.value = completades;
+        const progress = this.document.createElement('div');
+        progress.className = 'sbid-powertoys-progress';
+        progress.setAttribute('role', 'progressbar');
+        progress.setAttribute('aria-valuemin', '0');
+        progress.setAttribute('aria-valuemax', String(total));
+        progress.setAttribute('aria-valuenow', String(completades));
         progress.setAttribute('aria-label', `Hores informades · ${quadern.dades['Alumne/a']} · Quadern ${quadern.quadern_id}`);
         progress.setAttribute('aria-valuetext', `${format.format(completades)} de ${format.format(total)} h informades; ${format.format(restants)} h pendents`);
+        const bar = this.document.createElement('div');
+        bar.className = 'sbid-powertoys-progress__bar';
+        bar.style.width = `${100 * completades / total}%`;
         const percentatge = this.document.createElement('small');
         percentatge.className = 'sbid-powertoys-quadern__hores';
         percentatge.textContent = `${format.format(100 * completades / total)}%`;
-        progress.textContent = percentatge.textContent;
+        progress.append(bar);
         section.append(progress, percentatge);
       }
     }
@@ -239,13 +218,18 @@ export class DetallQuadern {
   mostraCamps(titol, camps) {
     if (!Object.keys(camps).length) return;
     const heading = this.document.createElement('h4');
+    heading.className = 'sbid-powertoys-quadern__heading';
     heading.textContent = titol;
     const list = this.document.createElement('dl');
+    list.className = 'sbid-powertoys-quadern__fields';
     for (const [label, value] of Object.entries(camps)) {
       const group = this.document.createElement('div');
+      group.className = 'sbid-powertoys-quadern__field';
       const term = this.document.createElement('dt');
+      term.className = 'sbid-powertoys-quadern__field-label';
       term.textContent = label;
       const description = this.document.createElement('dd');
+      description.className = 'sbid-powertoys-quadern__field-value';
       description.textContent = value || '—';
       group.append(term, description);
       list.append(group);

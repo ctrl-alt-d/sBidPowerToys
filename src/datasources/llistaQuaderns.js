@@ -9,8 +9,9 @@ export class LlistaQuaderns {
    * Una fitxa per ID, sense filtrar per estat ni fusionar quaderns d'un alumne.
    * Consulta el curs actual i els adjacents, igual que la llista d'acords.
    * Les peticions són seqüencials i un error impedeix retornar una llista parcial.
+   * Notifica el total i cada fitxa carregada mitjançant el callback opcional.
    */
-  async llistaQuaderns() {
+  async llistaQuaderns(onProgress = () => {}) {
     const acords = await this.acordsDatasource.acordsActualsIAdjacents();
     const identificadors = new Map();
     for (const acord of acords) {
@@ -22,8 +23,11 @@ export class LlistaQuaderns {
       }
     }
     const quaderns = [];
+    const total = identificadors.size;
+    onProgress({ carregats: 0, total });
     for (const [id, programa] of identificadors) {
       quaderns.push(await this.quadernsDatasource.consultaQuadern(id, programa));
+      onProgress({ carregats: quaderns.length, total });
     }
     return quaderns;
   }

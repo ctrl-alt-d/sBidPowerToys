@@ -13,6 +13,7 @@ describe('LlistaQuaderns', () => {
   });
 
   it('deduplica per quadern entre acords i cursos, conservant el programa disponible', async () => {
+    const onProgress = jest.fn();
     acordsDatasource.acordsActualsIAdjacents.mockResolvedValue([
       { quadern_id: '123', programa: null, alumne: 'Anna', curs: '2026/2027' },
       { quadern_id: '123', programa: '547', alumne: 'Anna', curs: '2025/2026' },
@@ -20,15 +21,22 @@ describe('LlistaQuaderns', () => {
       { quadern_id: '123', programa: '547' },
       ...[null, undefined, '', '0', '000', 'abc', '-1'].map(quadern_id => ({ quadern_id })),
     ]);
-    expect(await datasource.llistaQuaderns()).toEqual([
+    expect(await datasource.llistaQuaderns(onProgress)).toEqual([
       { quadern_id: '123', programa: '547' }, { quadern_id: '456', programa: null },
     ]);
     expect(quadernsDatasource.consultaQuadern.mock.calls).toEqual([['123', '547'], ['456', null]]);
+    expect(onProgress.mock.calls.map(([progres]) => progres)).toEqual([
+      { carregats: 0, total: 2 },
+      { carregats: 1, total: 2 },
+      { carregats: 2, total: 2 },
+    ]);
   });
 
   it('retorna una llista buida sense consultar fitxes si no hi ha acords', async () => {
-    expect(await datasource.llistaQuaderns()).toEqual([]);
+    const onProgress = jest.fn();
+    expect(await datasource.llistaQuaderns(onProgress)).toEqual([]);
     expect(quadernsDatasource.consultaQuadern).not.toHaveBeenCalled();
+    expect(onProgress).toHaveBeenCalledWith({ carregats: 0, total: 0 });
   });
 
   it('propaga els errors de cerca i no presenta resultats parcials si falla una fitxa', async () => {
@@ -36,6 +44,10 @@ describe('LlistaQuaderns', () => {
     await expect(datasource.llistaQuaderns()).rejects.toThrow('Sessió caducada');
     acordsDatasource.acordsActualsIAdjacents.mockResolvedValue([{ quadern_id: '123' }, { quadern_id: '456' }]);
     quadernsDatasource.consultaQuadern.mockResolvedValueOnce({ quadern_id: '123' }).mockRejectedValueOnce(new Error('Error 456'));
-    await expect(datasource.llistaQuaderns()).rejects.toThrow('Error 456');
+    const onProgress = jest.fn();
+    await expect(datasource.llistaQuaderns(onProgress)).rejects.toThrow('Error 456');
+    expect(onProgress.mock.calls.map(([progres]) => progres)).toEqual([
+      { carregats: 0, total: 2 }, { carregats: 1, total: 2 },
+    ]);
   });
 });
