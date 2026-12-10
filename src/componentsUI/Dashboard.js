@@ -16,45 +16,28 @@ export class Dashboard {
       this.root.className = 'sbid-powertoys-dashboard';
       this.root.setAttribute('aria-label', 'Dashboard');
       this.root.innerHTML = `
-        <style>
-          .sbid-powertoys-dashboard { color: #dcfce7; font: inherit; }
-          .sbid-powertoys-dashboard h3, .sbid-powertoys-dashboard h4, .sbid-powertoys-dashboard h5 { color: #f0fdf4; margin: 0 0 12px; }
-          .sbid-powertoys-dashboard section { margin-top: 24px; }
-          .sbid-powertoys-dashboard section section { margin-top: 16px; }
-          .sbid-powertoys-dashboard h5 { font-size: 1.1em; }
-          .sbid-powertoys-dashboard button {
-            padding: 6px 12px; border: 1px solid #4ade80; border-radius: 4px;
-            background: #111827; color: #bbf7d0; font: inherit; cursor: pointer;
-          }
-          .sbid-powertoys-dashboard button:disabled { opacity: 0.6; cursor: wait; }
-          .sbid-powertoys-dashboard button:hover { background: #166534; }
-          .sbid-powertoys-dashboard button:focus-visible,
-          .sbid-powertoys-dashboard [tabindex]:focus-visible { outline: 2px solid #f0fdf4; outline-offset: 2px; }
-          .sbid-powertoys-dashboard button.sbid-powertoys-dashboard__alumne {
-            padding: 0; border: 0; background: transparent; text-decoration: underline; text-align: left;
-          }
-          .sbid-powertoys-dashboard__alumne:hover { color: #f0fdf4; }
-          .sbid-powertoys-dashboard__error { color: #fca5a5; }
-          .sbid-powertoys-dashboard__taula { overflow: auto; }
-          .sbid-powertoys-dashboard table { width: 100%; border-collapse: collapse; font: inherit; color: inherit; }
-          .sbid-powertoys-dashboard th, .sbid-powertoys-dashboard td {
-            border: 1px solid #334155; padding: 8px 12px; text-align: left; overflow-wrap: anywhere;
-          }
-          .sbid-powertoys-dashboard th { background: #172033; color: #f0fdf4; }
-          .sbid-powertoys-dashboard progress { display: block; width: 100%; min-width: 160px; margin-top: 6px; accent-color: #4ade80; }
-          .sbid-powertoys-dashboard__hores { display: block; margin-top: 4px; }
-          .sbid-powertoys-dashboard dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; }
-          .sbid-powertoys-dashboard dt { grid-column: 1; font-weight: normal; }
-          .sbid-powertoys-dashboard dd { grid-column: 2; margin: 0; font-weight: bold; }
-        </style>
         <h3>Dashboard</h3>
-        <p>Quaderns dels acords del curs actual i dels cursos adjacents. Clica l’alumne per veure el quadern.</p>
-        <button type="button">Actualitza els quaderns</button>
-        <p role="status" aria-live="polite"></p>
-        <p class="sbid-powertoys-dashboard__error" role="alert"></p>
+        <p class="sbid-powertoys-dashboard__intro">Quaderns dels acords del curs actual i dels cursos adjacents. Clica l’alumne per veure el quadern.</p>
+        <button class="sbid-powertoys-button sbid-powertoys-button--primary" type="button">Actualitza els quaderns</button>
+        <div class="sbid-powertoys-dashboard__carrega" hidden>
+          <div class="sbid-powertoys-dashboard__progres-info">
+            <span class="sbid-powertoys-dashboard__progres-label">Cercant els quaderns disponibles…</span>
+            <span class="sbid-powertoys-dashboard__progres-comptador" aria-hidden="true"></span>
+          </div>
+          <div class="sbid-powertoys-dashboard__progres sbid-powertoys-progress" role="progressbar" aria-label="Progrés de càrrega dels quaderns" aria-valuetext="Cercant els quaderns disponibles">
+            <div class="sbid-powertoys-progress__bar sbid-powertoys-progress__bar--striped"></div>
+          </div>
+        </div>
+        <p class="sbid-powertoys-status" role="status" aria-live="polite"></p>
+        <p class="sbid-powertoys-dashboard__error sbid-powertoys-error" role="alert"></p>
         <div class="sbid-powertoys-dashboard__resultats"></div>
       `;
       this.refreshButton = this.root.querySelector('button');
+      this.loadingProgress = this.root.querySelector('.sbid-powertoys-dashboard__carrega');
+      this.progress = this.root.querySelector('.sbid-powertoys-dashboard__progres');
+      this.progressBar = this.progress.querySelector('.sbid-powertoys-progress__bar');
+      this.progressLabel = this.root.querySelector('.sbid-powertoys-dashboard__progres-label');
+      this.progressCount = this.root.querySelector('.sbid-powertoys-dashboard__progres-comptador');
       this.status = this.root.querySelector('[role="status"]');
       this.error = this.root.querySelector('[role="alert"]');
       this.results = this.root.querySelector('.sbid-powertoys-dashboard__resultats');
@@ -71,9 +54,10 @@ export class Dashboard {
     this.results.setAttribute('aria-busy', 'true');
     this.results.replaceChildren();
     this.error.textContent = '';
-    this.status.textContent = 'Carregant els quaderns…';
+    this.status.textContent = '';
+    this.iniciaProgres();
     try {
-      const quaderns = await this.datasource.llistaQuaderns();
+      const quaderns = await this.datasource.llistaQuaderns(progres => this.actualitzaProgres(progres));
       this.mostraQuaderns(quaderns);
       this.status.textContent = quaderns.length === 0 ? 'No s’ha trobat cap quadern.'
         : quaderns.length === 1 ? '1 quadern carregat.' : `${quaderns.length} quaderns carregats.`;
@@ -82,10 +66,35 @@ export class Dashboard {
       this.error.textContent = `No s’han pogut carregar els quaderns. ${error?.message || 'Comprova la connexió i la sessió de sBid.'} Pots tornar-ho a intentar amb «Actualitza els quaderns».`;
       this.logger?.error('Error en carregar el Dashboard', error);
     } finally {
+      this.loadingProgress.hidden = true;
       this.carregant = false;
       this.refreshButton.disabled = false;
       this.results.setAttribute('aria-busy', 'false');
     }
+  }
+
+  iniciaProgres() {
+    this.loadingProgress.hidden = false;
+    this.progressLabel.textContent = 'Cercant els quaderns disponibles…';
+    this.progressCount.textContent = '';
+    this.progress.removeAttribute('aria-valuemin');
+    this.progress.removeAttribute('aria-valuemax');
+    this.progress.removeAttribute('aria-valuenow');
+    this.progress.setAttribute('aria-valuetext', 'Cercant els quaderns disponibles');
+    this.progressBar.classList.add('sbid-powertoys-progress__bar--striped');
+    this.progressBar.style.width = '100%';
+  }
+
+  actualitzaProgres({ carregats, total } = {}) {
+    if (!Number.isInteger(total) || total <= 0 || !Number.isInteger(carregats)) return;
+    const completats = Math.min(Math.max(carregats, 0), total);
+    this.progressLabel.textContent = 'Carregant els quaderns…';
+    this.progressCount.textContent = `${completats} de ${total}`;
+    this.progress.setAttribute('aria-valuemin', '0');
+    this.progress.setAttribute('aria-valuemax', String(total));
+    this.progress.setAttribute('aria-valuenow', String(completats));
+    this.progress.setAttribute('aria-valuetext', `${completats} de ${total} quaderns carregats`);
+    this.progressBar.style.width = `${100 * completats / total}%`;
   }
 
   /** Conserva cada quadern i insereix les dades de sBid només com a text. */
@@ -103,20 +112,25 @@ export class Dashboard {
     const prioritat = estat => estat === 'Pendent' ? 0 : estat === 'Qualificat' ? 2 : 1;
     for (const [estudi, estats] of [...estudis].sort(([a], [b]) => ordre.compare(a, b))) {
       const studySection = this.document.createElement('section');
+      studySection.className = 'sbid-powertoys-dashboard__study';
       const studyHeading = this.document.createElement('h4');
+      studyHeading.className = 'sbid-powertoys-dashboard__study-title';
       studyHeading.textContent = estudi;
       studySection.append(studyHeading);
       for (const [estat, grup] of [...estats]
         .sort(([a], [b]) => prioritat(a) - prioritat(b) || ordre.compare(a, b))) {
         const section = this.document.createElement('section');
+        section.className = 'sbid-powertoys-dashboard__group';
         const heading = this.document.createElement('h5');
+        heading.className = 'sbid-powertoys-dashboard__group-title';
         heading.textContent = estat;
         const region = this.document.createElement('div');
-        region.className = 'sbid-powertoys-dashboard__taula';
+        region.className = 'sbid-powertoys-dashboard__taula sbid-powertoys-table-region';
         region.setAttribute('role', 'region');
         region.setAttribute('aria-label', `Quaderns de ${estudi} · ${estat}`);
         region.tabIndex = 0;
         const table = this.document.createElement('table');
+        table.className = 'sbid-powertoys-table';
         table.setAttribute('aria-label', `Quaderns de ${estudi} · ${estat}`);
         const header = table.createTHead().insertRow();
         for (const label of ['Alumne', 'Dates i incidències', 'Hores', 'Hores informades']) {
@@ -132,7 +146,7 @@ export class Dashboard {
           const row = body.insertRow();
           const button = this.document.createElement('button');
           button.type = 'button';
-          button.className = 'sbid-powertoys-dashboard__alumne';
+          button.className = 'sbid-powertoys-dashboard__alumne sbid-powertoys-button sbid-powertoys-button--link';
           button.textContent = quadern.dades['Alumne/a'] || '—';
           button.setAttribute('aria-label', `${button.textContent}: veure el quadern ${quadern.quadern_id}`);
           button.addEventListener('click', () => {
@@ -145,10 +159,18 @@ export class Dashboard {
               container.scrollTop = scrollTop;
             }, { textTorna: '← Torna a la llista de quaderns' });
           });
-          row.insertCell().append(button);
-          this.mostraDatesIncidencies(row.insertCell(), quadern);
-          this.mostraHores(row.insertCell(), quadern);
-          this.mostraProgres(row.insertCell(), quadern);
+          const alumne = row.insertCell();
+          alumne.dataset.label = 'Alumne';
+          alumne.append(button);
+          const dates = row.insertCell();
+          dates.dataset.label = 'Dates i incidències';
+          this.mostraDatesIncidencies(dates, quadern);
+          const hores = row.insertCell();
+          hores.dataset.label = 'Hores';
+          this.mostraHores(hores, quadern);
+          const horesInformades = row.insertCell();
+          horesInformades.dataset.label = 'Hores informades';
+          this.mostraProgres(horesInformades, quadern);
         }
         region.append(table);
         section.append(heading, region);
@@ -181,6 +203,7 @@ export class Dashboard {
 
   mostraHores(cell, quadern) {
     const list = this.document.createElement('dl');
+    list.className = 'sbid-powertoys-dashboard__hours-list';
     for (const [etiqueta, valor] of [
       ['Hores curriculars', quadern.dades["Hores curriculars de l'estada a l'empresa"]],
       ['Exempció', quadern.dades.Exempció],
@@ -219,15 +242,21 @@ export class Dashboard {
     if (!Number.isFinite(completades) || !Number.isFinite(restants) || completades < 0 || restants < 0) return;
     const total = this.totalHores(quadern);
     if (!Number.isFinite(total) || total <= 0) return;
-    const progress = this.document.createElement('progress');
-    progress.max = total;
-    progress.value = completades;
+    const progress = this.document.createElement('div');
+    progress.className = 'sbid-powertoys-progress';
+    progress.setAttribute('role', 'progressbar');
+    progress.setAttribute('aria-valuemin', '0');
+    progress.setAttribute('aria-valuemax', String(total));
+    progress.setAttribute('aria-valuenow', String(completades));
     progress.setAttribute('aria-label', `Hores informades · ${quadern.dades['Alumne/a']} · Quadern ${quadern.quadern_id}`);
     progress.setAttribute('aria-valuetext', `${format.format(completades)} de ${format.format(total)} h informades; ${format.format(restants)} h pendents`);
+    const bar = this.document.createElement('div');
+    bar.className = 'sbid-powertoys-progress__bar';
+    bar.style.width = `${100 * completades / total}%`;
     const percentatge = this.document.createElement('small');
     percentatge.className = 'sbid-powertoys-dashboard__hores';
     percentatge.textContent = `${format.format(100 * completades / total)}%`;
-    progress.textContent = percentatge.textContent;
+    progress.append(bar);
     cell.append(progress, percentatge);
   }
 

@@ -6,8 +6,9 @@ describe('OptionsBanner', () => {
     document.body.replaceChildren();
   });
 
-  it('injecta la botonera accessible i obre l’overlay de sBidPowerToys', () => {
-    const banner = new OptionsBanner({ document });
+  it('injecta la botonera accessible, obre l’overlay i activa el Dashboard', () => {
+    const onDashboard = jest.fn();
+    const banner = new OptionsBanner({ document, onDashboard });
 
     banner.render();
 
@@ -19,28 +20,49 @@ describe('OptionsBanner', () => {
     expect(button.getAttribute('aria-controls')).toBe('sbid-powertoys-options-overlay');
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(overlay.hidden).toBe(true);
+    expect(root.className).toBe('sbid-powertoys-options');
+    expect([...button.classList]).toEqual(expect.arrayContaining([
+      'sbid-powertoys-button', 'sbid-powertoys-button--primary',
+    ]));
+    expect(overlay.className).toBe('sbid-powertoys-options__overlay');
     expect(root.querySelector('style').textContent).toContain('top: 0;');
     expect(root.querySelector('style').textContent).toContain('right: 0;');
     expect(root.querySelector('style').textContent).toContain('left: 0;');
     expect(root.querySelector('style').textContent).toContain('pointer-events: none;');
     expect(root.querySelector('style').textContent).toContain('inset: 0;');
-    expect(root.querySelector('style').textContent).toContain('width: 100%;');
-    expect(root.querySelector('style').textContent).toContain('height: 100%;');
-    expect(root.querySelector('style').textContent).toContain('justify-content: space-between;');
+    expect(root.querySelector('style').textContent).toContain('position: fixed;');
+    expect(root.querySelector('style').textContent).toContain('width: 100vw;');
+    expect(root.querySelector('style').textContent).toContain('height: 100dvh;');
     expect(overlay.parentElement).toBe(document.body);
 
     button.click();
 
     expect(overlay.hidden).toBe(false);
     expect(button.getAttribute('aria-expanded')).toBe('true');
+    const overlayStyle = getComputedStyle(overlay);
+    expect(overlayStyle.position).toBe('fixed');
+    expect([overlayStyle.top, overlayStyle.right, overlayStyle.bottom, overlayStyle.left]).toEqual([
+      '0px', '0px', '0px', '0px',
+    ]);
+    expect(overlayStyle.width).toBe('100vw');
+    expect(overlayStyle.height).toBe('100dvh');
     expect(overlay.querySelector('main.sbid-powertoys-options__dialog')).not.toBeNull();
-    expect(overlay.querySelector('.sbid-powertoys-options__header')).not.toBeNull();
+    const panel = overlay.querySelector('.sbid-powertoys-options__panel');
+    expect(getComputedStyle(panel).backgroundColor).toBe('rgb(255, 255, 255)');
     expect(overlay.querySelector('.sbid-powertoys-options__title').textContent).toBe('sBidPowerToys');
     expect([...overlay.querySelectorAll('.sbid-powertoys-options__menu-button')].map(button => button.textContent))
-      .toEqual(['Dashboard', 'Llista acords (test)']);
+      .toEqual(['Dashboard', 'Veure acords']);
+    expect(onDashboard).toHaveBeenCalledTimes(1);
+    expect(onDashboard).toHaveBeenCalledWith(banner.content);
+    expect(banner.dashboardButton.getAttribute('aria-pressed')).toBe('true');
+    expect(banner.agreementsButton.getAttribute('aria-pressed')).toBe('false');
+    expect(banner.agreementsButton.classList).toContain('sbid-powertoys-button--outline-secondary');
     expect(overlay.querySelector('.sbid-powertoys-options__close').getAttribute('aria-label')).toBe('Tancar sBidPowerToys');
     expect(overlay.querySelector('.sbid-powertoys-options__close').textContent).toBe('×');
+    expect(overlay.querySelector('.sbid-powertoys-options__content')).not.toBeNull();
     expect(document.activeElement).toBe(overlay.querySelector('.sbid-powertoys-options__menu-button'));
+    expect(root.querySelector('style').textContent).toContain('@media (max-width: 767.98px)');
+    expect(root.querySelector('style').textContent).toContain('content: attr(data-label)');
   });
 
   it('tanca l’overlay amb la tecla Esc', () => {
@@ -67,6 +89,9 @@ describe('OptionsBanner', () => {
     expect(onListAgreements).toHaveBeenCalledTimes(1);
     expect(onListAgreements).toHaveBeenCalledWith(banner.content);
     expect(banner.overlay.contains(banner.content)).toBe(true);
+    expect(banner.dashboardButton.getAttribute('aria-pressed')).toBe('false');
+    expect(banner.agreementsButton.getAttribute('aria-pressed')).toBe('true');
+    expect(banner.agreementsButton.classList).toContain('sbid-powertoys-button--secondary');
   });
 
   it('delega el Dashboard al callback i manté el focus dins del diàleg', () => {
@@ -74,9 +99,9 @@ describe('OptionsBanner', () => {
     const banner = new OptionsBanner({ document, onDashboard });
     banner.render();
     banner.openOverlay();
-    expect(onDashboard).not.toHaveBeenCalled();
-    banner.dashboardButton.click();
     expect(onDashboard).toHaveBeenCalledTimes(1);
+    banner.dashboardButton.click();
+    expect(onDashboard).toHaveBeenCalledTimes(2);
     expect(onDashboard).toHaveBeenCalledWith(banner.content);
     banner.closeButton.focus();
     banner.closeButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
