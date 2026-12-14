@@ -15,9 +15,9 @@ const pagina = `
     <td id="cellDay9" class="AgCell" onclick="popupAgenda.moveAgenda('2026', '12', '9', true);"></td>
   </tr></tbody></table>`;
 
-function entorn(html = pagina) {
+function entorn(html = pagina, opcions = {}) {
   const fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, text: async () => html });
-  const datasource = new Agenda({ document, fetch });
+  const datasource = new Agenda({ document, fetch, ...opcions });
   return { datasource, fetch };
 }
 
@@ -38,7 +38,7 @@ describe('Agenda', () => {
   });
 
   it('extreu l’entitat, el mes i els dies classificats per estat', async () => {
-    const { datasource } = entorn();
+    const { datasource, fetch } = entorn();
     await expect(datasource.consultaAgenda('2026187915', 'FP1358521')).resolves.toEqual({
       codi_conveni: '2026187915',
       codi_provisional: 'FP1358521',
@@ -52,8 +52,12 @@ describe('Agenda', () => {
         { data: '2026-12-08', dia: 8, estat: 'festa', classe: 'AgCellFesta' },
         { data: '2026-12-09', dia: 9, estat: 'buit', classe: 'AgCell' },
       ],
-      resum: { marcat: 1, tasques: 1, festa: 1, info: 1, buit: 1 },
+      resum: { marcat: 1, tasques: 1, festa: 1, info: 1, baixa: 0, buit: 1 },
+      // Hi ha dies «info», així que no es consulta cap mes anterior.
+      mes_anterior: null,
+      ultim_dia_marcat: '2026-12-01',
     });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('completa la data amb avuiAnyMes quan la cel·la no té onclick', async () => {
@@ -63,13 +67,17 @@ describe('Agenda', () => {
     expect(dades.dies.find(dia => dia.dia === 4)).toMatchObject({ data: '2026-12-04', estat: 'tasques' });
   });
 
-  it('retorna data null quan falta el mes conegut i l’onclick', async () => {
+  it('usa el mes actual quan avuiAnyMes ve buit, com fa l’agenda de sBid', async () => {
     const html = pagina.replace('value="202612"', 'value=""')
       .replace(` onclick="popupAgenda.moveAgenda('2026', '12', '4', true);"`, '');
     const { datasource } = entorn(html);
     const dades = await datasource.consultaAgenda('2026187915', 'FP1358521');
-    expect(dades.mes).toBeNull();
-    expect(dades.dies.find(dia => dia.dia === 4)).toMatchObject({ data: null });
+    const ara = new Date();
+    const mesActual = `${ara.getFullYear()}${String(ara.getMonth() + 1).padStart(2, '0')}`;
+    expect(dades.mes).toBe(mesActual);
+    expect(dades.dies.find(dia => dia.dia === 4)).toMatchObject({
+      data: `${mesActual.slice(0, 4)}-${mesActual.slice(4, 6)}-04`,
+    });
   });
 
   it.each(['abc', '', '0', '123&x', null, undefined])('rebutja el codi de conveni invàlid %s abans de consultar', async codi => {
@@ -133,8 +141,10 @@ describe('Agenda', () => {
     <input type="hidden" name="avuiAnyMes" id="avuiAnyMes" value="202612">
     <input type="hidden" name="diaMarcat" id="diaMarcat" value="20261203000000">`;
 
-  it('llegeix els dies del script del servidor quan les cel·les es creen a client', async () => {
-    const { datasource } = entorn(paginaSenseCelles);
+  it('llegeix els dies del script del servidor i, sense dies «info», consulta el mes anterior', async () => {
+    const { datasource, fetch } = entorn();
+    fetch.mockResolvedValueOnce({ ok: true, status: 200, text: async () => paginaSenseCelles })
+      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => '\n2-AgCellInfo,17-AgCellBaixa,18-AgCellInfo' });
     await expect(datasource.consultaAgenda('2026187915', 'FP1358521')).resolves.toMatchObject({
       entity_alumne: '2621506',
       mes: '202612',
@@ -144,16 +154,101 @@ describe('Agenda', () => {
         { data: '2026-12-04', dia: 4, estat: 'tasques', classe: 'AgCellData' },
         { data: '2026-12-08', dia: 8, estat: 'festa', classe: 'AgCellFesta' },
       ],
-      resum: { marcat: 1, tasques: 1, festa: 1, info: 0, buit: 0 },
+      resum: { marcat: 1, tasques: 1, festa: 1, info: 0, baixa: 0, buit: 0 },
+      mes_anterior: {
+        mes: '202611',
+        dies: [
+          { data: '2026-11-02', dia: 2, estat: 'info', classe: 'AgCellInfo' },
+          { data: '2026-11-17', dia: 17, estat: 'baixa', classe: 'AgCellBaixa' },
+          { data: '2026-11-18', dia: 18, estat: 'info', classe: 'AgCellInfo' },
+        ],
+        resum: { marcat: 0, tasques: 0, festa: 0, info: 2, baixa: 1, buit: 0 },
+      },
+      // El dia «info» més gran del primer mes trobat.
+      ultim_dia_marcat: '2026-11-18',
     });
+    const [url, options] = fetch.mock.calls[1];
+    expect(url).toBe('https://www.empresaiformacio.org/sBid/modules/Agenda');
+    expect(options).toMatchObject({
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'moduleaction=diesMarcatsMesAjaxAlumne&entityAlumne=2621506&dia=20261101000000',
+      signal: expect.any(AbortSignal),
+    });
+  });
+
+  it('rebutja la consulta del mes anterior si la sessió caduca o la resposta no té dies', async () => {
+    const { datasource, fetch } = entorn();
+    fetch.mockResolvedValueOnce({ ok: true, status: 200, text: async () => paginaSenseCelles })
+      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => '<html><head></head></html>' });
+    await expect(datasource.consultaAgenda('2026187915', 'FP1358521')).rejects.toThrow('sessió');
+    fetch.mockResolvedValueOnce({ ok: true, status: 200, text: async () => paginaSenseCelles })
+      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => 'resposta estranya' });
+    await expect(datasource.consultaAgenda('2026187915', 'FP1358521')).rejects.toThrow('Resposta inesperada');
+  });
+
+  it('calcula el mes anterior i el següent creuant gener i desembre', () => {
+    const { datasource } = entorn();
+    expect(datasource.mesAnterior('202612')).toBe('202611');
+    expect(datasource.mesAnterior('202601')).toBe('202512');
+    expect(datasource.mesAnterior('202610')).toBe('202609');
+    expect(datasource.mesSeguent('202612')).toBe('202701');
+    expect(datasource.mesSeguent('202611')).toBe('202612');
+    expect(datasource.mesSeguent('202601')).toBe('202602');
   });
 
   it('prioritza AgCellSelected quan un dia apareix amb diverses classes al script', async () => {
     const html = paginaSenseCelles.replace(`daysMonth[i] = '8-AgCellFesta';`, `daysMonth[i] = '4-AgCellSelected';
       daysMonth[i] = '8-AgCellFesta';`);
-    const { datasource } = entorn(html);
+    const { datasource, fetch } = entorn(pagina, { limitMesos: 1 });
+    fetch.mockResolvedValueOnce({ ok: true, status: 200, text: async () => html })
+      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => '' });
     const dades = await datasource.consultaAgenda('2026187915', 'FP1358521');
     expect(dades.dies.find(dia => dia.dia === 4)).toMatchObject({ estat: 'marcat', classe: 'AgCellSelected' });
+    expect(dades.mes_anterior).toMatchObject({ mes: '202611', dies: [] });
+    expect(dades.ultim_dia_marcat).toBeNull();
+  });
+
+  it('recorre mesos enrere fins a trobar un dia info i conserva el primer mes consultat', async () => {
+    const { datasource, fetch } = entorn();
+    fetch.mockResolvedValueOnce({ ok: true, status: 200, text: async () => paginaSenseCelles })
+      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => '10-AgCellData' })
+      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => '5-AgCellInfo,6-AgCellInfo' });
+    const dades = await datasource.consultaAgenda('2026187915', 'FP1358521');
+    expect(dades.mes_anterior).toMatchObject({
+      mes: '202611',
+      dies: [{ data: '2026-11-10', dia: 10, estat: 'tasques', classe: 'AgCellData' }],
+    });
+    expect(dades.ultim_dia_marcat).toBe('2026-10-06');
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch.mock.calls[1][1].body).toContain('entityAlumne=2621506&dia=20261101000000');
+    expect(fetch.mock.calls[2][1].body).toContain('entityAlumne=2621506&dia=20261001000000');
+  });
+
+  it('atura la recerca al límit de mesos i torna ultim_dia_marcat null', async () => {
+    const { datasource, fetch } = entorn(pagina, { limitMesos: 2 });
+    fetch.mockResolvedValueOnce({ ok: true, status: 200, text: async () => paginaSenseCelles })
+      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => '10-AgCellData' })
+      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => '11-AgCellData' });
+    const dades = await datasource.consultaAgenda('2026187915', 'FP1358521');
+    expect(dades.ultim_dia_marcat).toBeNull();
+    expect(dades.mes_anterior).toMatchObject({ mes: '202611' });
+    expect(fetch).toHaveBeenCalledTimes(3); // pàgina + 2 mesos
+  });
+
+  it('consulta ultimDiaMarcat directament amb l’entitat de l’alumne', async () => {
+    const { datasource, fetch } = entorn();
+    const ara = new Date();
+    const mesActual = `${ara.getFullYear()}${String(ara.getMonth() + 1).padStart(2, '0')}`;
+    fetch.mockResolvedValueOnce({ ok: true, status: 200, text: async () => '8-AgCellInfo' });
+    await expect(datasource.ultimDiaMarcat('2412239')).resolves.toBe(`${mesActual.slice(0, 4)}-${mesActual.slice(4, 6)}-08`);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][1].body)
+      .toBe(`moduleaction=diesMarcatsMesAjaxAlumne&entityAlumne=2412239&dia=${mesActual}01000000`);
+    fetch.mockClear();
+    await expect(datasource.ultimDiaMarcat('')).resolves.toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('avorta si sBid no respon dins del temps màxim', async () => {
@@ -178,6 +273,7 @@ describe('Agenda', () => {
     const dades = new Agenda().extreuAgenda(paginaParsejada, { codi_conveni: '1', codi_provisional: 'FP1' });
     expect(dades.dies.map(dia => dia.dia)).toEqual([3, 9]);
     expect(dades.entity_alumne).toBeNull();
-    expect(dades.dies[0]).toMatchObject({ data: null, estat: 'marcat' });
+    expect(dades.dies[0]).toMatchObject({ estat: 'marcat' });
+    expect(dades.dies[0].data).toMatch(/^\d{4}-\d{2}-03$/);
   });
 });

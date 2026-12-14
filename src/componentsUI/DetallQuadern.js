@@ -1,9 +1,9 @@
 /** Mostra la fitxa d'un quadern i els acords de tots els cursos disponibles. */
 export class DetallQuadern {
-  constructor({ document, datasource, agenda = null, logger } = {}) {
+  constructor({ document, datasource, agendaCalendari = null, logger } = {}) {
     this.document = document;
     this.datasource = datasource;
-    this.agenda = agenda;
+    this.agendaCalendari = agendaCalendari;
     this.logger = logger;
     this.root = null;
     this.consulta = 0;
@@ -60,6 +60,7 @@ export class DetallQuadern {
   /** Invalida les respostes pendents quan se surt de la fitxa. */
   desmunta() {
     this.consulta += 1;
+    this.agendaCalendari?.desmunta();
     this.carregant = false;
     this.root?.remove();
     this.root = null;
@@ -123,7 +124,6 @@ export class DetallQuadern {
       const columns = [
         ['curs', 'Curs'], ['document', 'Document'], ['dates', 'Dates i incidències'],
         ['estat', 'Estat'], ['dades_reals', 'Hores reals'], ['dades_estimades', 'Hores estimades'], ['accions', 'Accions disponibles a sBid'],
-        ...(this.agenda ? [['agenda', 'Agenda']] : []),
       ];
       const header = table.createTHead().insertRow();
       for (const [, label] of columns) {
@@ -139,10 +139,6 @@ export class DetallQuadern {
         if (estat === 'En curs') row.classList.add('sbid-powertoys-quadern__acord--en-curs');
         if (estat === 'Anul·lat') row.classList.add('sbid-powertoys-quadern__acord--anullat');
         for (const [field] of columns) {
-          if (field === 'agenda') {
-            row.insertCell().append(this.botoAgenda(acord));
-            continue;
-          }
           if (field === 'dades_reals' || field === 'dades_estimades') {
             row.insertCell().textContent = Number.isFinite(acord[field])
               ? `${new Intl.NumberFormat('ca', { maximumFractionDigits: 2 }).format(acord[field])} h` : '—';
@@ -153,6 +149,14 @@ export class DetallQuadern {
       }
       region.append(table);
       this.content.append(region);
+    }
+    if (this.agendaCalendari && quadern.alumne_id) {
+      const contingut = this.document.createElement('div');
+      this.content.append(contingut);
+      this.agendaCalendari.render(contingut, {
+        alumne_id: quadern.alumne_id,
+        nom: quadern.dades['Alumne/a'],
+      });
     }
     this.mostraCamps('Qualificació', quadern.qualificacio);
     for (const [field, label] of [['resolucions', 'Resolucions'], ['reconeixements', 'Reconeixements']]) {
@@ -165,35 +169,6 @@ export class DetallQuadern {
       text.textContent = quadern[field];
       this.content.append(title, text);
     }
-  }
-
-  /**
-   * Botó de prova a la línia de cada acord: consulta l'agenda i escriu el
-   * resultat a la consola del navegador; encara no hi ha UI per a això.
-   */
-  botoAgenda(acord) {
-    const button = this.document.createElement('button');
-    button.type = 'button';
-    button.className = 'sbid-powertoys-button sbid-powertoys-button--outline-secondary';
-    button.textContent = 'Agenda';
-    if (!acord.codi_conveni || !acord.codi_provisional) {
-      button.disabled = true;
-      button.title = 'No s’han trobat els codis de l’acord a la fitxa del quadern.';
-      return button;
-    }
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      try {
-        const dades = await this.agenda.consultaAgenda(acord.codi_conveni, acord.codi_provisional);
-        console.log(`[sBid PowerToys] Agenda de l’acord ${acord.codi_conveni}`, dades);
-      } catch (error) {
-        console.error(`[sBid PowerToys] Agenda de l’acord ${acord.codi_conveni}`, error);
-        this.logger?.error('Error en consultar l’agenda', error);
-      } finally {
-        button.disabled = false;
-      }
-    });
-    return button;
   }
 
   formatHores(hores) {

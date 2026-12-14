@@ -226,63 +226,29 @@ describe('DetallQuadern', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
-  it('afegeix una columna Agenda amb el botó desactivat quan falten els codis de l’acord', async () => {
-    const agenda = { consultaAgenda: jest.fn() };
-    component = new DetallQuadern({ document, datasource, agenda });
+  it('afegeix la secció Agenda amb l’alumne de la fitxa quan rep el component', async () => {
+    const agendaCalendari = { render: jest.fn(), desmunta: jest.fn() };
+    component = new DetallQuadern({ document, datasource, agendaCalendari });
     await component.render(container, acord, jest.fn());
-    expect([...container.querySelectorAll('thead th')].map(th => th.textContent)).toEqual([
-      'Curs', 'Document', 'Dates i incidències', 'Estat', 'Hores reals', 'Hores estimades',
-      'Accions disponibles a sBid', 'Agenda',
-    ]);
-    const boto = container.querySelector('tbody tr').cells[7].querySelector('button');
-    expect(boto.disabled).toBe(true);
-    expect(boto.title).toContain('codis');
-    boto.click();
-    expect(agenda.consultaAgenda).not.toHaveBeenCalled();
+    expect(agendaCalendari.render).toHaveBeenCalledTimes(1);
+    const [contingut, context] = agendaCalendari.render.mock.calls[0];
+    expect(context).toEqual({ alumne_id: '789', nom: 'Anna Exemple' });
+    expect(container.contains(contingut)).toBe(true);
+    // render() ja passa per desmunta(); el desmuntat explícit també es propaga.
+    expect(agendaCalendari.desmunta).toHaveBeenCalledTimes(1);
+    component.desmunta();
+    expect(agendaCalendari.desmunta).toHaveBeenCalledTimes(2);
   });
 
-  it('consulta l’agenda de l’acord i mostra el resultat a la consola en prémer el botó', async () => {
-    const agenda = { consultaAgenda: jest.fn().mockResolvedValue({ dies: [], resum: { marcat: 1 } }) };
-    component = new DetallQuadern({ document, datasource, agenda });
-    datasource.consultaQuadern.mockResolvedValue({
-      ...quadern,
-      acords: [{ ...quadern.acords[0], codi_conveni: '2026187915', codi_provisional: 'FP1358521' }],
-    });
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
-    try {
-      await component.render(container, acord, jest.fn());
-      const boto = container.querySelector('tbody tr').cells[7].querySelector('button');
-      expect(boto.disabled).toBe(false);
-      boto.click();
-      await new Promise(resolve => setTimeout(resolve, 0));
-      expect(agenda.consultaAgenda).toHaveBeenCalledWith('2026187915', 'FP1358521');
-      expect(log).toHaveBeenCalledWith('[sBid PowerToys] Agenda de l’acord 2026187915', { dies: [], resum: { marcat: 1 } });
-      expect(boto.disabled).toBe(false);
-    } finally {
-      log.mockRestore();
-    }
-  });
+  it('omet la secció Agenda sense component o sense alumne_id', async () => {
+    component = new DetallQuadern({ document, datasource });
+    await component.render(container, acord, jest.fn());
+    expect(container.querySelector('.sbid-powertoys-agenda')).toBeNull();
 
-  it('registra l’error de l’agenda a la consola i al logger i torna a habilitar el botó', async () => {
-    const error = new Error('La sessió ha caducat.');
-    const agenda = { consultaAgenda: jest.fn().mockRejectedValue(error) };
-    const logger = { error: jest.fn() };
-    component = new DetallQuadern({ document, datasource, agenda, logger });
-    datasource.consultaQuadern.mockResolvedValue({
-      ...quadern,
-      acords: [{ ...quadern.acords[0], codi_conveni: '2026187915', codi_provisional: 'FP1358521' }],
-    });
-    const logError = jest.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      await component.render(container, acord, jest.fn());
-      const boto = container.querySelector('tbody tr').cells[7].querySelector('button');
-      boto.click();
-      await new Promise(resolve => setTimeout(resolve, 0));
-      expect(logError).toHaveBeenCalledWith('[sBid PowerToys] Agenda de l’acord 2026187915', error);
-      expect(logger.error).toHaveBeenCalledWith('Error en consultar l’agenda', error);
-      expect(boto.disabled).toBe(false);
-    } finally {
-      logError.mockRestore();
-    }
+    const agendaCalendari = { render: jest.fn(), desmunta: jest.fn() };
+    component = new DetallQuadern({ document, datasource, agendaCalendari });
+    datasource.consultaQuadern.mockResolvedValue({ ...quadern, alumne_id: null });
+    await component.render(container, acord, jest.fn());
+    expect(agendaCalendari.render).not.toHaveBeenCalled();
   });
 });
