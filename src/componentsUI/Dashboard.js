@@ -6,7 +6,11 @@ export class Dashboard {
     this.detallQuadern = detallQuadern;
     this.logger = logger;
     this.root = null;
+    this.container = null;
     this.carregant = false;
+    this.ordre = [];
+    this.botons = [];
+    this.scrollLlista = 0;
   }
 
   render(container) {
@@ -43,6 +47,7 @@ export class Dashboard {
       this.results = this.root.querySelector('.sbid-powertoys-dashboard__resultats');
       this.refreshButton.addEventListener('click', () => this.carrega());
     }
+    this.container = container;
     container.replaceChildren(this.root);
     return this.carrega();
   }
@@ -99,6 +104,8 @@ export class Dashboard {
 
   /** Conserva cada quadern i insereix les dades de sBid només com a text. */
   mostraQuaderns(quaderns) {
+    this.ordre = [];
+    this.botons = [];
     const estudis = new Map();
     const ordre = new Intl.Collator('ca', { sensitivity: 'base', numeric: true });
     for (const quadern of quaderns) {
@@ -143,6 +150,7 @@ export class Dashboard {
         grup.sort((a, b) => ordre.compare(a.dades['Alumne/a'], b.dades['Alumne/a'])
           || ordre.compare(a.quadern_id, b.quadern_id));
         for (const quadern of grup) {
+          const index = this.ordre.push(quadern) - 1;
           const row = body.insertRow();
           const button = this.document.createElement('button');
           button.type = 'button';
@@ -150,15 +158,10 @@ export class Dashboard {
           button.textContent = quadern.dades['Alumne/a'] || '—';
           button.setAttribute('aria-label', `${button.textContent}: veure el quadern ${quadern.quadern_id}`);
           button.addEventListener('click', () => {
-            const container = this.root.parentElement;
-            const scrollTop = container.scrollTop;
-            this.detallQuadern.render(container, quadern, () => {
-              this.detallQuadern.desmunta();
-              container.replaceChildren(this.root);
-              button.focus({ preventScroll: true });
-              container.scrollTop = scrollTop;
-            }, { textTorna: '← Torna a la llista de quaderns' });
+            this.scrollLlista = this.container.scrollTop;
+            this.obreQuadern(index);
           });
+          this.botons.push(button);
           const alumne = row.insertCell();
           alumne.dataset.label = 'Alumne';
           alumne.append(button);
@@ -178,6 +181,27 @@ export class Dashboard {
       }
       this.results.append(studySection);
     }
+  }
+
+  /** Obre la fitxa d'un quadern i permet passar als alumnes veïns de la llista. */
+  obreQuadern(index, enfoca = 'torna') {
+    const quadern = this.ordre[index];
+    const nom = item => item.dades['Alumne/a'] || '—';
+    const anterior = index > 0 ? this.ordre[index - 1] : null;
+    const seguent = index + 1 < this.ordre.length ? this.ordre[index + 1] : null;
+    this.detallQuadern.render(this.container, quadern, () => {
+      this.detallQuadern.desmunta();
+      this.container.replaceChildren(this.root);
+      this.botons[index]?.focus({ preventScroll: true });
+      this.container.scrollTop = this.scrollLlista;
+    }, {
+      textTorna: '← Torna a la llista de quaderns',
+      navegacio: {
+        anterior: anterior && { etiqueta: nom(anterior), onClick: () => this.obreQuadern(index - 1, 'anterior') },
+        seguent: seguent && { etiqueta: nom(seguent), onClick: () => this.obreQuadern(index + 1, 'seguent') },
+      },
+      enfoca,
+    });
   }
 
   formatHores(hores) {

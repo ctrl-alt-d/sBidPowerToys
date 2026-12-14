@@ -134,12 +134,16 @@ export class Quaderns {
     return Object.fromEntries(camps);
   }
 
-  /** Converteix hores decimals amb punt o coma; les dades absents o invàlides són null. */
+  /**
+   * Converteix hores decimals amb punt o coma (`35,5h`) o hores i minuts
+   * (`89h 15min` → 89,25); les dades absents o invàlides són null.
+   */
   hores(valor) {
-    const match = /^([+-]?\d+(?:[.,]\d+)?)\s*h?$/i.exec((valor ?? '').trim());
+    const match = /^([+-]?\d+(?:[.,]\d+)?)\s*(?:h\s*(\d+)\s*min)?\s*h?$/i.exec((valor ?? '').trim());
     if (!match) return null;
     const hores = Number(match[1].replace(',', '.'));
-    return Number.isFinite(hores) ? hores : null;
+    if (!Number.isFinite(hores)) return null;
+    return hores + (match[2] === undefined ? 0 : Number(match[2]) / 60);
   }
 
   /** Els comptadors de la pestanya d'acords no tenen .form-control-static. */

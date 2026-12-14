@@ -9,7 +9,11 @@ export class DetallQuadern {
     this.consulta = 0;
   }
 
-  render(container, acord, onTorna, { textTorna = '← Torna a la llista d’acords' } = {}) {
+  render(container, acord, onTorna, {
+    textTorna = '← Torna a la llista d’acords',
+    navegacio = null,
+    enfoca = 'torna',
+  } = {}) {
     this.desmunta();
     this.acord = acord;
     this.root = this.document.createElement('section');
@@ -17,6 +21,10 @@ export class DetallQuadern {
     this.root.setAttribute('aria-label', 'Detall del quadern');
     this.root.innerHTML = `
       <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary" type="button" data-action="torna">← Torna a la llista d’acords</button>
+      <div class="sbid-powertoys-quadern__navegacio" hidden>
+        <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary" type="button" data-action="anterior" hidden></button>
+        <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary" type="button" data-action="seguent" hidden></button>
+      </div>
       <h3></h3>
       <p class="sbid-powertoys-status" role="status" aria-live="polite"></p>
       <p class="sbid-powertoys-quadern__error sbid-powertoys-error" role="alert"></p>
@@ -32,8 +40,20 @@ export class DetallQuadern {
     const back = this.root.querySelector('[data-action="torna"]');
     back.textContent = textTorna;
     back.addEventListener('click', onTorna);
+    const nav = this.root.querySelector('.sbid-powertoys-quadern__navegacio');
+    for (const [accio, prefix, suffix] of [['anterior', '← ', ''], ['seguent', '', ' →']]) {
+      const dades = navegacio?.[accio];
+      if (!dades) continue;
+      const boto = nav.querySelector(`[data-action="${accio}"]`);
+      boto.hidden = false;
+      boto.textContent = `${prefix}${dades.etiqueta}${suffix}`;
+      boto.setAttribute('aria-label', `${accio === 'anterior' ? 'Alumne anterior' : 'Alumne següent'}: ${boto.textContent}`);
+      boto.addEventListener('click', dades.onClick);
+      nav.hidden = false;
+    }
     container.replaceChildren(this.root);
-    back.focus();
+    const desti = this.root.querySelector(`[data-action="${enfoca}"]:not([hidden])`);
+    (desti ?? back).focus();
     return this.carrega();
   }
 

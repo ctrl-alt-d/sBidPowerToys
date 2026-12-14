@@ -47,6 +47,12 @@ export class OptionsBanner {
           box-sizing: border-box;
         }
 
+        /* El display del sistema de disseny guanya sobre l'atribut hidden del
+           navegador; cal forçar-ho perquè els botons amb hidden s'amaguin. */
+        [hidden] {
+          display: none !important;
+        }
+
         .sbid-powertoys-button {
           display: inline-block;
           padding: 0.5rem 0.85rem;
@@ -443,6 +449,17 @@ export class OptionsBanner {
 
         .sbid-powertoys-quadern__text {
           overflow-wrap: anywhere;
+        }
+
+        .sbid-powertoys-quadern__navegacio {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
+          margin-top: 12px;
+        }
+
+        .sbid-powertoys-quadern__taula {
+          max-height: 55vh;
         }
 
         .sbid-powertoys-quadern__acord--en-curs td {

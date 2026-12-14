@@ -201,6 +201,50 @@ describe('Dashboard', () => {
     expect(datasource.llistaQuaderns).toHaveBeenCalledTimes(1);
   });
 
+  it('passa d’un alumne al veí des del detall i torna enfocant el darrer vist', async () => {
+    const quaderns = [
+      fitxa('1', 'Anna', 'Informàtica'),
+      fitxa('2', 'Bernat', 'Informàtica'),
+      fitxa('3', 'Zoe', 'Informàtica'),
+    ];
+    const quadernsDatasource = {
+      consultaQuadern: jest.fn().mockImplementation(id =>
+        Promise.resolve(quaderns.find(quadern => quadern.quadern_id === id))),
+    };
+    detallQuadern = new DetallQuadern({ document, datasource: quadernsDatasource });
+    component = new Dashboard({ document, datasource, detallQuadern });
+    datasource.llistaQuaderns.mockResolvedValue(quaderns);
+    await component.render(container);
+    container.scrollTop = 50;
+
+    container.querySelectorAll('tbody button')[0].click();
+    await Promise.resolve();
+    expect(container.querySelector('h3').textContent).toBe('Quadern 1');
+    expect(container.querySelector('[data-action="anterior"]').hidden).toBe(true);
+    expect(container.querySelector('[data-action="seguent"]').textContent).toBe('Bernat →');
+    expect(container.querySelector('[data-action="seguent"]').getAttribute('aria-label'))
+      .toBe('Alumne següent: Bernat →');
+
+    container.querySelector('[data-action="seguent"]').click();
+    await Promise.resolve();
+    expect(container.querySelector('h3').textContent).toBe('Quadern 2');
+    expect(container.querySelector('[data-action="anterior"]').textContent).toBe('← Anna');
+    expect(container.querySelector('[data-action="seguent"]').textContent).toBe('Zoe →');
+    expect(document.activeElement).toBe(container.querySelector('[data-action="seguent"]'));
+
+    container.querySelector('[data-action="seguent"]').click();
+    await Promise.resolve();
+    expect(container.querySelector('h3').textContent).toBe('Quadern 3');
+    expect(container.querySelector('[data-action="seguent"]').hidden).toBe(true);
+    expect(quadernsDatasource.consultaQuadern).toHaveBeenCalledTimes(3);
+
+    container.querySelector('[data-action="torna"]').click();
+    expect(container.querySelector('h3').textContent).toBe('Dashboard');
+    expect(document.activeElement).toBe(container.querySelectorAll('tbody button')[2]);
+    expect(container.scrollTop).toBe(50);
+    expect(datasource.llistaQuaderns).toHaveBeenCalledTimes(1);
+  });
+
   it('evita càrregues duplicades i una resposta pendent no substitueix una altra eina', async () => {
     let resolve;
     datasource.llistaQuaderns.mockReturnValue(new Promise(done => { resolve = done; }));

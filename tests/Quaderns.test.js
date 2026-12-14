@@ -138,11 +138,22 @@ describe('Quaderns', () => {
     });
   });
 
+  it('accepta hores i minuts als comptadors i els converteix a decimal', () => {
+    const resum = comptadors.replace('199h', '89h 15min').replace('44h', '1h 30min');
+    const html = fitxa.replace('<span class="label-info">2024/2025</span>', resum);
+    expect(new Quaderns().extreuQuadern(parseja(html), '123')).toMatchObject({
+      hores_restants_per_informar: 89.25, hores_restants_per_validar: 1.5,
+    });
+  });
+
   it.each([
     ['272h/272h', 272, 272], ['44h/204h', 44, 204], ['176h', 176, null],
     ['0h/0h', 0, 0], ['35,5h / 40.25h', 35.5, 40.25], [' 0 h ', 0, null],
     ['-', null, null], ['', null, null], ['pendent/40h', null, 40],
     ['35h/-', 35, null], ['35h/40h/50h', null, null], ['35hores', null, null],
+    ['89h 15min/204h', 89.25, 204], ['89h15min/35h', 89.25, 35],
+    ['89 h 15 min/35h', 89.25, 35], ['35h/89h 15min', 35, 89.25],
+    ['89h 15', null, null], ['15min', null, null], ['89min/15min', null, null],
   ])('interpreta les hores de l’acord %s sense confondre absència i zero', (text, reals, estimades) => {
     const html = fitxa.replace('35h/35h', text);
     expect(new Quaderns().extreuQuadern(parseja(html), '123').acords[0])
