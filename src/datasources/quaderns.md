@@ -44,13 +44,20 @@ numèrics i separa les hores reals i estimades dels acords:
 | `hores_validades` | Hores validades, com a nombre o `null`. |
 | `hores_restants_per_informar` | Hores pendents d'informar, com a nombre o `null`. |
 | `hores_restants_per_validar` | Hores informades pendents de validar, com a nombre o `null`. |
-| `acords` | Array amb `curs`, `document`, `dates`, `estat`, `dades_reals`, `dades_estimades` i `accions`. |
+| `acords` | Array amb `curs`, `document`, `dates`, `estat`, `dades_reals`, `dades_estimades`, `accions`, `codi_conveni` i `codi_provisional`. |
 | `qualificacio` | Objecte d'etiquetes i valors de la pestanya de qualificació. |
 | `resolucions` | Text de la pestanya de resolucions. |
 | `reconeixements` | Text de la pestanya de reconeixements. |
 
 Conserva l'ordre dels acords i el text de dates i incidències. Les
-accions són només textos; no s'executen. Omet scripts, estils, comentaris
+accions són només textos; no s'executen. Els codis de l'acord
+(`codi_conveni`, `codi_provisional`) es llegeixen de la fila amb aquesta
+prioritat: enllaç `...?moduleaction=showActivitat&codi_conveni=...`,
+crida `doVeureConveni('...', '...')` i, en últim lloc, el text
+«codi / codi provisional» de la cel·la DOCUMENT. Si cap font els conté,
+els camps són `null`. Cal verificar amb una sessió real quina font
+apareix a la fitxa i que coincideixi amb el `codi_conveni` de l'agenda.
+Omet scripts, estils, comentaris
 i modals, i compacta els espais. Les pestanyes absents donen `{}` o `''`;
 els acords absents donen `[]`. Un acord sense etiqueta de curs anterior
 té `curs: ''`. No carrega contingut addicional de pestanyes AJAX.

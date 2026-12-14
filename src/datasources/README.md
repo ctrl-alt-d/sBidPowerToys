@@ -24,6 +24,13 @@ després de cadascuna. Consulta les fitxes seqüencialment, sense memòria cau
 ni filtres per estat. Si falla una consulta, rebutja la promesa sense
 retornar una llista parcial.
 
+[agenda.js](./agenda.js) exporta `Agenda`, que consulta la pàgina
+d’activitat (`Fct?moduleaction=showActivitat`) d’un acord i n’extreu el
+calendari del mes mostrat. [agenda.md](./agenda.md) documenta el contracte,
+els estats de les cel·les i el que queda per verificar. Per ara és una eina
+de prova: el detall del quadern mostra un botó «Agenda» a la línia de cada
+acord que escriu el resultat a la consola del navegador.
+
 ## Investigar una operació abans d’implementar-la
 
 Identifica la seqüència que fa sBid: pàgina inicial, formulari, camps,

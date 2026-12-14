@@ -9,6 +9,8 @@ const QUADERN_URL = 'https://www.empresaiformacio.org/sBid/modules/QuadernManage
  * @property {number|null} dades_reals Hores reals; null si no consten.
  * @property {number|null} dades_estimades Hores estimades; null si no consten.
  * @property {string[]} accions Textos de les accions disponibles; no s'executen.
+ * @property {string|null} codi_conveni Codi de conveni de l'acord, si consta a la fila.
+ * @property {string|null} codi_provisional Codi provisional de l'acord, si consta a la fila.
  */
 
 /**
@@ -153,6 +155,27 @@ export class Quaderns {
     ].map(([camp, etiqueta]) => [camp, this.hores(valors.get(etiqueta))]));
   }
 
+  /**
+   * Codis de l'acord a la seva fila: enllaços `showActivitat`, crides
+   * `doVeureConveni` o, com a últim recurs, el text «codi / codi provisional»
+   * del document. Retorna `null` en els dos camps si no es pot determinar.
+   * @param {Element} fila Fila `tr` de l'acord a la taula de convenis.
+   * @param {string} documentAcord Text de la cel·la DOCUMENT.
+   * @returns {{codi_conveni: string|null, codi_provisional: string|null}}
+   */
+  codisAcord(fila, documentAcord) {
+    const atributs = Array.from(fila.querySelectorAll('*'))
+      .flatMap(element => Array.from(element.attributes, atribut => atribut.value)).join(' ');
+    const href = /codi_conveni=(\d+)[^"'<>\s]*codi_conveni_provisional=([^\s&"'#]+)/.exec(atributs);
+    const crida = /doVeureConveni\(\s*['"](\d+)['"]\s*,\s*['"]([^'"]+)['"]/.exec(atributs);
+    const text = /^(\d+)\s*\/\s*(\S+)$/.exec(documentAcord);
+    const conveni = href ?? crida ?? text;
+    return {
+      codi_conveni: conveni?.[1] ?? null,
+      codi_provisional: conveni?.[2] ?? null,
+    };
+  }
+
   /** Extreu dades sense modificar el document rebut ni executar els seus scripts. */
   extreuQuadern(document, quadern_id, programa = null) {
     quadern_id = this.identificador(quadern_id, 'quadern_id');
@@ -187,13 +210,15 @@ export class Quaderns {
         .filter(cell => cell.tagName === 'TD').map(cell => [cell.getAttribute('data-title'), cell]));
       if (!['DOCUMENT', 'DATES', 'ESTAT', 'REALS/ESTIMADES'].every(nom => cells[nom])) continue;
       const hores = this.text(cells['REALS/ESTIMADES']).split('/');
+      const documentAcord = this.text(cells.DOCUMENT.querySelector('a') ?? cells.DOCUMENT);
       acords.push({
         curs,
-        document: this.text(cells.DOCUMENT.querySelector('a') ?? cells.DOCUMENT),
+        document: documentAcord,
         dates: this.text(cells.DATES),
         estat: this.text(cells.ESTAT),
         dades_reals: hores.length <= 2 ? this.hores(hores[0]) : null,
         dades_estimades: hores.length === 2 ? this.hores(hores[1]) : null,
+        ...this.codisAcord(element, documentAcord),
         accions: Array.from(cells.ACCIONS?.querySelectorAll('button, a') ?? [], accio => this.text(accio)).filter(Boolean),
       });
     }

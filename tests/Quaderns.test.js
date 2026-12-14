@@ -73,13 +73,33 @@ describe('Quaderns', () => {
       hores_restants_per_informar: null, hores_restants_per_validar: null,
       dades: { 'Estat Quadern': 'Qualificat', 'Alumne/a': 'Alumne & exemple', Estudi: 'Informàtica', Hores: '515h' },
       acords: [
-        { curs: '2024/2025', document: '100 / FP100', dates: "de 01/09/2024 a 01/01/1900 Data d'anul·lació: 02/09/2024", estat: 'Tancat', dades_reals: 35, dades_estimades: 35, accions: ['Acord', 'Seguiment'] },
-        { curs: '2025/2026', document: '200 / FP200', dates: 'de 01/09/2025 a 10/04/2026 Finalització ant.: 29/10/2025', estat: 'Tancat', dades_reals: 35, dades_estimades: 35, accions: [] },
+        { curs: '2024/2025', document: '100 / FP100', dates: "de 01/09/2024 a 01/01/1900 Data d'anul·lació: 02/09/2024", estat: 'Tancat', dades_reals: 35, dades_estimades: 35, codi_conveni: '100', codi_provisional: 'FP100', accions: ['Acord', 'Seguiment'] },
+        { curs: '2025/2026', document: '200 / FP200', dates: 'de 01/09/2025 a 10/04/2026 Finalització ant.: 29/10/2025', estat: 'Tancat', dades_reals: 35, dades_estimades: 35, codi_conveni: '200', codi_provisional: 'FP200', accions: [] },
       ],
       qualificacio: { "Superació de l'estada": 'SUPERAT', Observacions: '' },
       resolucions: 'Sense resolucions', reconeixements: 'Sense reconeixements',
     });
     expect(origen.documentElement.outerHTML).toBe(html);
+  });
+
+  it('extreu els codis de l’enllaç showActivitat amb prioritat sobre la crida i el text', () => {
+    const html = fitxa
+      .replace('<a>100 / FP100</a>', '<a href="https://www.empresaiformacio.org/sBid/modules/Fct?moduleaction=showActivitat&amp;codi_conveni=2026187915&amp;codi_conveni_provisional=FP1358521#">100 / FP100</a>')
+      .replace('<button>Acord</button>', `<button onclick="doVeureConveni('9999999999', 'FP9999999', '547');">Acord</button>`);
+    expect(new Quaderns().extreuQuadern(parseja(html), '123').acords[0])
+      .toMatchObject({ codi_conveni: '2026187915', codi_provisional: 'FP1358521' });
+  });
+
+  it('usa la crida doVeureConveni quan la fila no té enllaç', () => {
+    const html = fitxa.replace('<button>Acord</button>', `<button onclick="doVeureConveni('9999999999', 'FP9999999', '547');">Acord</button>`);
+    expect(new Quaderns().extreuQuadern(parseja(html), '123').acords[0])
+      .toMatchObject({ codi_conveni: '9999999999', codi_provisional: 'FP9999999' });
+  });
+
+  it('deixa els codis a null quan l’acord no els conté', () => {
+    const html = fitxa.replace('<a>100 / FP100</a>', '<a>Acord sense codi</a>');
+    expect(new Quaderns().extreuQuadern(parseja(html), '123').acords[0])
+      .toMatchObject({ codi_conveni: null, codi_provisional: null });
   });
 
   it('extreu la capçalera Bootstrap 5 amb text pla i valors dins d’un span', () => {
