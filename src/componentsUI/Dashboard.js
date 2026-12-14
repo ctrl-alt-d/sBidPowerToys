@@ -1,3 +1,5 @@
+import { dataCurta } from '../dates.js';
+
 /** Mostra els quaderns agrupats per estat i estudi, ordenats pel nom de l'alumne. */
 export class Dashboard {
   constructor({ document, datasource, detallQuadern, agenda = null, logger } = {}) {
@@ -265,7 +267,7 @@ export class Dashboard {
   }
 
   /**
-   * Carrrega l'últim dia marcat d'un alumne (una sola vegada per render i
+   * Carrega l'últim dia marcat d'un alumne (una sola vegada per render i
    * alumne) i actualitza la descripció: data, `cap` o `—` si falla.
    */
   carregaUltimDiaMarcat(alumne_id, description) {
@@ -281,16 +283,15 @@ export class Dashboard {
       this.peticionsDiaMarcats.set(alumne_id, peticio);
     }
     peticio.then(resultat => {
-      description.textContent = resultat.error
+      description.textContent = resultat?.error
         ? '—'
-        : resultat.data ? this.dataCurta(resultat.data) : 'cap';
+        : resultat?.data
+          ? dataCurta(resultat.data)
+          : `Cap dia marcat en els darrers ${this.agenda.limitMesos} mesos`;
+    }).catch(error => {
+      this.logger?.error('Error en mostrar l’últim dia marcat', error);
+      description.textContent = '—';
     });
-  }
-
-  /** Data ISO (YYYY-MM-DD) en format curt DD/MM/YYYY. */
-  dataCurta(data) {
-    const [any, mes, dia] = data.split('-');
-    return `${dia}/${mes}/${any}`;
   }
 
   /** Mostra les hores informades, les pendents i el progrés sobre el total a realitzar. */

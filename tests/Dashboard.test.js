@@ -357,9 +357,10 @@ describe('Dashboard', () => {
     }
   });
 
-  it('mostra «cap» sense data i «—» amb error sense trenkar el render', async () => {
+  it('mostra «Cap dia marcat en els darrers12 mesos» sense data i «—» amb error sense trenkar el render', async () => {
     const error = new Error('La sessió ha caducat.');
     const agenda = {
+      limitMesos: 12,
       ultimDiaMarcat: jest.fn().mockResolvedValueOnce(null).mockRejectedValueOnce(error),
     };
     const logger = { error: jest.fn() };
@@ -371,7 +372,8 @@ describe('Dashboard', () => {
     await component.render(container);
     await new Promise(resolve => setTimeout(resolve, 0));
     const files = container.querySelectorAll('tbody tr');
-    expect([...files[0].cells[2].querySelectorAll('dd')].pop().textContent).toBe('cap');
+    expect([...files[0].cells[2].querySelectorAll('dd')].pop().textContent)
+      .toBe('Cap dia marcat en els darrers 12 mesos');
     expect([...files[1].cells[2].querySelectorAll('dd')].pop().textContent).toBe('—');
     expect(logger.error).toHaveBeenCalledWith('Error en consultar l’últim dia marcat', error);
   });

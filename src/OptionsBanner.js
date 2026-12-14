@@ -491,7 +491,9 @@ export class OptionsBanner {
         }
 
         .sbid-powertoys-agenda__nav .sbid-powertoys-button {
-          padding: 0.25rem 0.6rem;
+          min-width: 2.5rem;
+          min-height: 2.5rem;
+          padding: 0.375rem 0.75rem;
         }
 
         .sbid-powertoys-agenda__mes {
@@ -501,24 +503,36 @@ export class OptionsBanner {
         }
 
         .sbid-powertoys-agenda__badge {
-          margin: 0;
-          font-weight: 700;
+          margin: 0 0 0 auto;
+          padding: 0.25rem 0.75rem;
+          border: 1px solid #dee2e6;
+          border-radius: 999px;
+          background: #f8f9fa;
+          color: #495057;
+          font-size: 0.875rem;
+          font-weight: 600;
         }
 
         .sbid-powertoys-agenda__error {
           margin: 12px 0 0;
         }
 
+        .sbid-powertoys-agenda__estat:empty {
+          display: none;
+        }
+
         .sbid-powertoys-agenda__taula {
           margin-top: 12px;
+          transition: opacity 0.15s ease;
         }
 
         .sbid-powertoys-agenda__taula.sbid-powertoys-agenda__carregant {
           opacity: 0.5;
+          pointer-events: none;
         }
 
         .sbid-powertoys-agenda__calendari {
-          margin: 0 auto;
+          margin: 0;
           border-collapse: separate;
           border-spacing: 3px;
         }
@@ -582,7 +596,7 @@ export class OptionsBanner {
         .sbid-powertoys-agenda__dia--marcat {
           background: #e7f1ff;
           border: 2px dashed #0d6efd;
-          color: #0d6efd;
+          color: #0a58ca;
         }
 
         .sbid-powertoys-agenda__dia--avui {
@@ -623,6 +637,11 @@ export class OptionsBanner {
         .sbid-powertoys-agenda__mostra--festa { background: #6c757d; border-color: #565e64; }
         .sbid-powertoys-agenda__mostra--baixa { background: #dc3545; border-color: #b02a37; }
         .sbid-powertoys-agenda__mostra--marcat { background: #e7f1ff; border: 2px dashed #0d6efd; }
+        .sbid-powertoys-agenda__mostra--avui {
+          background: #fff;
+          border: 1px solid #dee2e6;
+          box-shadow: inset 0 0 0 2px #212529;
+        }
 
         @media (max-width: 767.98px) {
           .sbid-powertoys-agenda__dia {
@@ -631,9 +650,12 @@ export class OptionsBanner {
             min-width: 36px;
             font-size: 0.875rem;
           }
-        }
 
-        @media (max-width: 767.98px) {
+          .sbid-powertoys-agenda__nav .sbid-powertoys-button {
+            min-width: 2.75rem;
+            min-height: 2.75rem;
+          }
+
           .sbid-powertoys-dashboard__taula {
             overflow: visible;
           }
@@ -724,6 +746,14 @@ export class OptionsBanner {
           .sbid-powertoys-quadern__fields {
             grid-template-columns: 1fr;
           }
+
+          .sbid-powertoys-agenda__calendari {
+            border-spacing: 2px;
+          }
+
+          .sbid-powertoys-agenda__llegenda {
+            gap: 0.5rem 0.75rem;
+          }
         }
 
         @media (max-width: 419.98px) {
@@ -746,6 +776,10 @@ export class OptionsBanner {
 
           .sbid-powertoys-progress__bar--striped {
             animation: none;
+          }
+
+          .sbid-powertoys-agenda__taula {
+            transition: none;
           }
         }
       </style>
