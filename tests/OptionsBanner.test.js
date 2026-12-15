@@ -63,6 +63,8 @@ describe('OptionsBanner', () => {
     expect(document.activeElement).toBe(overlay.querySelector('.sbid-powertoys-options__menu-button'));
     expect(root.querySelector('style').textContent).toContain('@media (max-width: 767.98px)');
     expect(root.querySelector('style').textContent).toContain('content: attr(data-label)');
+    expect(root.querySelector('style').textContent).toContain('.sbid-powertoys-dashboard__informes[aria-busy="true"]::before');
+    expect(root.querySelector('style').textContent).toContain('@keyframes sbid-powertoys-skeleton');
   });
 
   it('tanca l’overlay amb la tecla Esc', () => {

@@ -26,11 +26,11 @@ retornar una llista parcial.
 
 [agenda.js](./agenda.js) exporta `Agenda`, que consulta els dies de
 l’agenda d’un alumne per a qualsevol mes (POST `diesMarcatsMesAjaxAlumne`)
-i calcula el seu últim dia marcat. [agenda.md](./agenda.md) documenta el
+i calcula el seu últim dia marcat i els dies no informats. [agenda.md](./agenda.md) documenta el
 contracte i els estats de les cel·les. La fitxa del quadern mostra la
 secció «Agenda» ([AgendaCalendari.js](../componentsUI/AgendaCalendari.js)),
 un calendari de mes amb l’estat de cada dia, i el Dashboard mostra
-l’últim dia marcat a la cel·la «Hores».
+els dies no informats i l’últim dia marcat a la columna «Dies no informats».
 
 [informesPeriodics.js](./informesPeriodics.js) exporta `InformesPeriodics`,
 que consulta amb `fetch` les tasques «Informes periòdics» del mòdul Tasques
