@@ -110,4 +110,10 @@ describe('PowerToysController', () => {
     expect(content.querySelector('[role="status"]').textContent).toBe('1 acord carregat.');
     expect(content.querySelectorAll('tbody tr')).toHaveLength(1);
   });
+
+  it('exposa els noms dels alumnes del Dashboard', () => {
+    const dashboard = { render: jest.fn(), nomsAlumnes: jest.fn(() => ['Anna Exemple']) };
+    const controller = new PowerToysController({ document, dashboard });
+    expect(controller.nomsAlumnes()).toEqual(['Anna Exemple']);
+  });
 });

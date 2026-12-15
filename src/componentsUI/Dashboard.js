@@ -132,6 +132,7 @@ export class Dashboard {
     this.botoDe = new Map();
     this.ultimDia = new Map();
     this.peticionsDiaMarcats = new Map();
+    this.peticioInformes = null;
     const estudis = new Map();
     const ordre = new Intl.Collator('ca', { sensitivity: 'base', numeric: true });
     for (const quadern of quaderns) {
@@ -205,12 +206,13 @@ export class Dashboard {
           const alumne = row.insertCell();
           alumne.dataset.label = 'Alumne';
           alumne.append(button);
+          const targetaHores = this.blocHores.render(quadern);
           const dates = row.insertCell();
           dates.dataset.label = 'Dates i incidències';
-          this.mostraDatesIncidencies(dates, quadern);
+          this.mostraDatesIncidencies(dates, quadern, targetaHores);
           const hores = row.insertCell();
           hores.dataset.label = 'Progrés';
-          hores.append(this.blocHores.render(quadern));
+          hores.append(targetaHores);
           if (this.agenda) {
             const ultim = row.insertCell();
             ultim.dataset.label = 'Últim dia marcat';
@@ -228,6 +230,15 @@ export class Dashboard {
       this.results.append(studySection);
     }
     this.aplicaOrdre();
+  }
+
+  /**
+   * Noms dels alumnes dels quaderns carregats, tal com els mostra sBid, sense
+   * repeticions i en ordre alfabètic. Buit si el Dashboard encara no ha carregat.
+   */
+  nomsAlumnes() {
+    const noms = new Set(this.ordre.map(quadern => String(quadern.dades['Alumne/a'] ?? '').trim()).filter(Boolean));
+    return [...noms].sort(new Intl.Collator('ca', { sensitivity: 'base' }).compare);
   }
 
   /** Canvia el criteri d'una taula; repetir-lo inverteix el sentit. */
@@ -314,27 +325,46 @@ export class Dashboard {
 
   /**
    * Mostra les dates i incidències dels acords en curs i, si hi ha datasource
-   * d'informes, l'estat dels informes mensuals del quadern.
+   * d'informes periòdics, l'estat dels informes d'aquests acords. Si n'hi ha
+   * de passats sense realitzar, marca l'avís a la targeta d'hores de la fila.
    */
-  mostraDatesIncidencies(cell, quadern) {
-    const dates = (quadern.acords ?? [])
-      .filter(acord => String(acord?.estat ?? '').trim() === 'En curs')
-      .map(acord => acord.dates || '—');
+  mostraDatesIncidencies(cell, quadern, targetaHores) {
+    const enCurs = (quadern.acords ?? []).filter(acord => String(acord?.estat ?? '').trim() === 'En curs');
     const text = this.document.createElement('span');
     text.className = 'sbid-powertoys-dashboard__dates';
-    text.textContent = dates.length ? dates.join(' · ') : '—';
+    text.textContent = enCurs.length ? enCurs.map(acord => acord.dates || '—').join(' · ') : '—';
     cell.append(text);
-    if (!this.informes) return;
+    // El `document` d'un acord és «codi / codi provisional».
+    const codis = new Set(enCurs.map(acord => String(acord.document ?? '').split('/')[0].trim()).filter(Boolean));
+    if (!this.informes || !codis.size) return;
     const contenidor = this.document.createElement('div');
     contenidor.className = 'sbid-powertoys-dashboard__informes';
     contenidor.setAttribute('aria-busy', 'true');
     cell.append(contenidor);
-    Promise.resolve().then(() => this.informes.informesDelQuadern(quadern)).then(
-      informes => {
-        if (informes?.length) contenidor.append(this.informesMensuals.render(informes));
-      },
-      error => this.logger?.error('Error en consultar els informes mensuals', error),
-    ).finally(() => contenidor.setAttribute('aria-busy', 'false'));
+    this.informesPeriodics().then(informes => {
+      const propis = (informes ?? []).filter(informe => codis.has(informe.codi_acord));
+      if (propis.length) contenidor.append(this.informesMensuals.render(propis));
+      const endarrerits = this.informesMensuals.endarrerits(propis).length;
+      if (endarrerits) {
+        this.blocHores.marcaAlerta(targetaHores, endarrerits === 1
+          ? 'Hi ha 1 informe periòdic passat sense realitzar'
+          : `Hi ha ${endarrerits} informes periòdics passats sense realitzar`);
+      }
+      contenidor.setAttribute('aria-busy', 'false');
+    });
+  }
+
+  /** Una sola consulta d'informes per render; si falla, s'avisa i es resol amb null. */
+  informesPeriodics() {
+    if (!this.peticioInformes) {
+      const status = this.status;
+      this.peticioInformes = Promise.resolve().then(() => this.informes.informesPeriodics()).catch(error => {
+        this.logger?.error('Error en consultar els informes periòdics', error);
+        status.textContent = `${status.textContent} No s’han pogut carregar els informes periòdics.`.trim();
+        return null;
+      });
+    }
+    return this.peticioInformes;
   }
 
   /**

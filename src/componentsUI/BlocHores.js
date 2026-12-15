@@ -1,8 +1,7 @@
-const LIMIT_PENDENTS_VALIDAR = 40;
-
 /**
  * Targeta amb el resum d'hores d'un quadern: progrés de les hores informades
- * sobre el total a realitzar, xifres pendents i dades curriculars.
+ * sobre el total a realitzar, xifres pendents i dades curriculars. L'avís ⚠️
+ * de «Pendents de validar» el decideix qui la fa servir, amb `marcaAlerta`.
  * No fabrica cap valor: els comptadors absents es mostren com a «—».
  */
 export class BlocHores {
@@ -30,9 +29,23 @@ export class BlocHores {
     return informades / total;
   }
 
-  superaLimitValidar(quadern) {
-    return Number.isFinite(quadern.hores_restants_per_validar)
-      && quadern.hores_restants_per_validar > LIMIT_PENDENTS_VALIDAR;
+  /**
+   * Ressalta la xifra «Pendents de validar» d'una targeta ja construïda i hi
+   * afegeix ⚠️ amb el motiu. Repetir la crida només n'actualitza el motiu.
+   */
+  marcaAlerta(root, motiu) {
+    const grup = root.querySelector('[data-xifra="validar"]');
+    if (!grup) return;
+    grup.classList.add('sbid-powertoys-hores__xifra--alerta');
+    let icona = grup.querySelector('[role="img"]');
+    if (!icona) {
+      icona = this.document.createElement('span');
+      icona.setAttribute('role', 'img');
+      icona.textContent = '⚠️';
+      grup.querySelector('dd').append(' ', icona);
+    }
+    icona.setAttribute('aria-label', motiu);
+    icona.title = motiu;
   }
 
   /**
@@ -81,7 +94,6 @@ export class BlocHores {
 
     const xifres = this.document.createElement('dl');
     xifres.className = 'sbid-powertoys-hores__xifres';
-    const alerta = this.superaLimitValidar(quadern);
     for (const [clau, etiqueta, valor] of [
       ['informar', 'Falten per informar', restants],
       ['validar', 'Pendents de validar', quadern.hores_restants_per_validar],
@@ -94,14 +106,6 @@ export class BlocHores {
       terme.textContent = etiqueta;
       const descripcio = this.document.createElement('dd');
       descripcio.textContent = this.formatHores(valor);
-      if (clau === 'validar' && alerta) {
-        grup.classList.add('sbid-powertoys-hores__xifra--alerta');
-        const icona = this.document.createElement('span');
-        icona.setAttribute('role', 'img');
-        icona.setAttribute('aria-label', `Més de ${LIMIT_PENDENTS_VALIDAR} h pendents de validar`);
-        icona.textContent = '⚠️';
-        descripcio.append(' ', icona);
-      }
       grup.append(terme, descripcio);
       xifres.append(grup);
     }

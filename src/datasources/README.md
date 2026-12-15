@@ -32,6 +32,13 @@ secció «Agenda» ([AgendaCalendari.js](../componentsUI/AgendaCalendari.js)),
 un calendari de mes amb l’estat de cada dia, i el Dashboard mostra
 l’últim dia marcat a la cel·la «Hores».
 
+[informesPeriodics.js](./informesPeriodics.js) exporta `InformesPeriodics`,
+que consulta amb `fetch` les tasques «Informes periòdics» del mòdul Tasques
+(totes les pàgines) i en retorna la data, l’estat i el codi de l’acord.
+[informesPeriodics.md](./informesPeriodics.md) en documenta la seqüència de
+peticions i els estats. El Dashboard en mostra els xips a «Dates i
+incidències».
+
 ## Investigar una operació abans d’implementar-la
 
 Identifica la seqüència que fa sBid: pàgina inicial, formulari, camps,

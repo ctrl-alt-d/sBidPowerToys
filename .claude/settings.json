@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./tools/src/secretdata/**)",
+      "Edit(./tools/src/secretdata/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.command // \"\"' | grep -qi 'secretdata' && echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"tools/src/secretdata conté dades sensibles: no es pot llegir ni manipular des de Bash.\"}}' || true"
+          }
+        ]
+      }
+    ]
+  }
+}

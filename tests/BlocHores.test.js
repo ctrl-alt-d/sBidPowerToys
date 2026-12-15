@@ -23,7 +23,8 @@ describe('BlocHores', () => {
     expect([...root.querySelectorAll('.sbid-powertoys-hores__xifres dt')].map(el => el.textContent))
       .toEqual(['Falten per informar', 'Pendents de validar']);
     expect(xifra(root, 'informar')).toBe('199 h');
-    expect(xifra(root, 'validar')).toBe('44 h ⚠️');
+    expect(xifra(root, 'validar')).toBe('44 h');
+    expect(root.querySelector('[role="img"]')).toBeNull();
     expect(detall(root, 'curriculars')).toBe('600h');
     expect(detall(root, 'exempcio')).toBe('15%');
     const bars = root.querySelectorAll('[role="progressbar"]');
@@ -75,21 +76,25 @@ describe('BlocHores', () => {
     expect(detall(root, 'curriculars')).toBe('—');
   });
 
-  it.each([0, 40, 40.01, 44, null, undefined, NaN, Infinity])(
-    'només alerta si les hores pendents de validar (%s) superen 40 h', hores => {
-      const root = component.render(quadern({ hores_restants_per_validar: hores }));
-      const alerta = root.querySelector('[role="img"]');
-      const grup = root.querySelector('[data-xifra="validar"]');
-      if (Number.isFinite(hores) && hores > 40) {
-        expect(alerta.textContent).toBe('⚠️');
-        expect(alerta.getAttribute('aria-label')).toBe('Més de 40 h pendents de validar');
-        expect(grup.classList).toContain('sbid-powertoys-hores__xifra--alerta');
-      } else {
-        expect(alerta).toBeNull();
-        expect(grup.classList).not.toContain('sbid-powertoys-hores__xifra--alerta');
-      }
-    },
-  );
+  it.each([0, 44, 400, null])('no alerta mai per les hores pendents de validar (%s)', hores => {
+    const root = component.render(quadern({ hores_restants_per_validar: hores }));
+    expect(root.querySelector('[role="img"]')).toBeNull();
+    expect(root.querySelector('[data-xifra="validar"]').classList).not.toContain('sbid-powertoys-hores__xifra--alerta');
+  });
+
+  it('marca l’avís a «Pendents de validar» quan se li demana, sense duplicar-lo', () => {
+    const root = component.render(quadern({ hores_restants_per_validar: 12 }));
+    component.marcaAlerta(root, 'Hi ha 1 informe periòdic passat sense realitzar');
+    component.marcaAlerta(root, 'Hi ha 2 informes periòdics passats sense realitzar');
+    const grup = root.querySelector('[data-xifra="validar"]');
+    expect(grup.classList).toContain('sbid-powertoys-hores__xifra--alerta');
+    expect(root.querySelectorAll('[role="img"]')).toHaveLength(1);
+    expect(xifra(root, 'validar')).toBe('12 h ⚠️');
+    const icona = root.querySelector('[role="img"]');
+    expect(icona.getAttribute('aria-label')).toBe('Hi ha 2 informes periòdics passats sense realitzar');
+    expect(icona.title).toBe('Hi ha 2 informes periòdics passats sense realitzar');
+    expect(() => component.marcaAlerta(document.createElement('div'), 'x')).not.toThrow();
+  });
 
   it('afegeix les hores validades només quan es demana', () => {
     const dades = quadern({ hores_validades: 272 });

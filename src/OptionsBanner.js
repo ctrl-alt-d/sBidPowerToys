@@ -481,16 +481,14 @@ export class OptionsBanner {
           text-align: center;
         }
 
-        .sbid-powertoys-informes__informe--signat { border-color: #198754; }
-        .sbid-powertoys-informes__informe--signat .sbid-powertoys-informes__lletra { background: #198754; color: #fff; }
-        .sbid-powertoys-informes__informe--omplert { border-color: #ffc107; }
-        .sbid-powertoys-informes__informe--omplert .sbid-powertoys-informes__lletra { background: #ffc107; }
+        .sbid-powertoys-informes__informe--realitzat { border-color: #198754; }
+        .sbid-powertoys-informes__informe--realitzat .sbid-powertoys-informes__lletra { background: #198754; color: #fff; }
+        .sbid-powertoys-informes__informe--desconegut { border-color: #ffc107; }
+        .sbid-powertoys-informes__informe--desconegut .sbid-powertoys-informes__lletra { background: #ffc107; }
         .sbid-powertoys-informes__informe--endarrerit { border-color: #dc3545; }
         .sbid-powertoys-informes__informe--endarrerit .sbid-powertoys-informes__lletra { background: #dc3545; color: #fff; }
-        .sbid-powertoys-informes__informe--pendent,
-        .sbid-powertoys-informes__informe--desconegut { border-style: dashed; }
-        .sbid-powertoys-informes__informe--pendent .sbid-powertoys-informes__lletra,
-        .sbid-powertoys-informes__informe--desconegut .sbid-powertoys-informes__lletra { background: #e9ecef; }
+        .sbid-powertoys-informes__informe--pendent { border-style: dashed; color: #495057; }
+        .sbid-powertoys-informes__informe--pendent .sbid-powertoys-informes__lletra { background: #e9ecef; }
 
         .sbid-powertoys-informes__popup {
           position: fixed;

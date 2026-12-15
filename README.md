@@ -64,13 +64,15 @@ sempre al final, i un alumne sense cap dia marcat es considera el més
 endarrerit. L’ordre de cada taula es conserva en actualitzar, i la navegació
 anterior/següent de la fitxa segueix l’ordre visible.
 
-«Dates i incidències» mostra les dates dels acords en curs i, si el Dashboard
-rep un datasource d’informes (`informes.informesDelQuadern(quadern)`), un xip
-per informe mensual (`src/componentsUI/InformesMensuals.js`): mes (`11/26`),
-color i lletra d’estat (S signat, O omplert per l’alumne, P pendent; vermell
-si el mes pendent ja ha acabat) i un popup amb el detall. **Encara no hi ha
-cap datasource real d’informes mensuals**: només el playground n’injecta un
-de fals, i a sBid la columna mostra només les dates.
+«Dates i incidències» mostra les dates dels acords en curs i, a sota, un xip
+per cada informe periòdic (mensual) d’aquests acords
+(`src/componentsUI/InformesMensuals.js`): mes (`11/26`), color i lletra
+d’estat (R realitzat en verd, P pendent en gris, o en vermell si la data ja
+ha passat, i «?» per a un estat desconegut) i un popup amb la data i el text
+de sBid. Els informes surten del mòdul Tasques
+(`src/datasources/informesPeriodics.js`) amb una sola consulta per càrrega,
+i s’assignen a cada quadern pel codi de l’acord. Si la consulta falla, la
+taula es mostra igualment i l’estat ho indica.
 
 En pantalles estretes, cada fila del dashboard es transforma en una targeta
 amb les etiquetes de camp visibles. La resta de taules mantenen desplaçament
@@ -79,7 +81,8 @@ horitzontal i la capçalera reorganitza les accions per aprofitar l’amplada.
 La columna «Progrés» és una targeta (`src/componentsUI/BlocHores.js`): hores
 informades sobre el total a realitzar (hores informades + hores restants per
 informar) amb barra i percentatge, les xifres «Falten per informar» i
-«Pendents de validar» (ressaltada amb ⚠️ quan supera les 40 h) i, en petit,
+«Pendents de validar» (ressaltada amb ⚠️ quan el quadern té algun informe
+periòdic amb la data passada que no està realitzat) i, en petit,
 les hores curriculars i l’exempció. Si sBid no proporciona els comptadors
 (com en un quadern qualificat), es mostra «—» sense inventar un progrés. El
 detall dels acords separa les hores reals i estimades en dues columnes.
@@ -101,6 +104,13 @@ Les dades es consulten en obrir sBidPowerToys, en prémer «Dashboard» o
 «Actualitza els quaderns».
 Si falla una consulta, es mostra un error i es pot reintentar. Tancar i
 reobrir l’overlay torna al Dashboard i n’actualitza les dades.
+
+### Noms dels alumnes des de la consola
+
+Amb el Dashboard carregat, `nomsAlumnes()` a la consola del navegador retorna
+els noms dels alumnes tal com els mostra sBid, sense repeticions i ordenats.
+Serveix per eliminar-los de les traces abans de compartir-les;
+`copy(nomsAlumnes().join('\n'))` els copia al porta-retalls.
 
 ## Datasource d’acords
 

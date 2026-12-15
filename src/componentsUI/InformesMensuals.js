@@ -1,58 +1,50 @@
-/**
- * @typedef {Object} InformeMensual
- * @property {string} mes Mes de l'informe (YYYYMM).
- * @property {'pendent'|'omplert'|'signat'|string} estat Estat normalitzat.
- * @property {string} [text] Estat tal com el mostra sBid, per al popup.
- */
+import { dataAvui, dataCurta } from '../dates.js';
 
 /** Lletra i descripció de cada estat conegut; la resta es mostra amb «?». */
 const ESTATS = {
-  pendent: ['P', 'pendent d’omplir'],
-  omplert: ['O', 'omplert per l’alumne, pendent de signar'],
-  signat: ['S', 'signat'],
+  realitzat: ['R', 'realitzat'],
+  pendent: ['P', 'pendent'],
 };
 
 /**
- * Tira de xips amb els informes mensuals d'un quadern: mes (`11/26`), color
- * i lletra segons l'estat, i un popup amb el detall en passar-hi el ratolí,
- * enfocar-lo o tocar-lo. Un informe pendent d'un mes ja acabat es marca com
- * a endarrerit.
+ * Tira de xips amb els informes periòdics (mensuals) d'un quadern, tal com
+ * els dona el datasource `InformesPeriodics`: mes (`11/26`), color i lletra
+ * segons l'estat, i un popup amb el detall en passar-hi el ratolí,
+ * enfocar-lo o tocar-lo. Un informe pendent amb la data ja passada es marca
+ * com a endarrerit.
  */
 export class InformesMensuals {
-  constructor({ document, avui = () => new Date() } = {}) {
+  constructor({ document, avui = dataAvui } = {}) {
     this.document = document;
     this.avui = avui;
     this.popup = null;
   }
 
-  mesActual() {
-    const ara = this.avui();
-    return `${ara.getFullYear()}${String(ara.getMonth() + 1).padStart(2, '0')}`;
-  }
-
-  /** `202611` → `11/26`; un mes mal format es mostra tal com arriba. */
+  /** `202611` → `11/26`; un mes absent o mal format es mostra com a `—`. */
   mesCurt(mes) {
     const coincidencia = /^\d{2}(\d{2})(\d{2})$/.exec(String(mes ?? ''));
-    return coincidencia ? `${coincidencia[2]}/${coincidencia[1]}` : String(mes ?? '—');
+    return coincidencia ? `${coincidencia[2]}/${coincidencia[1]}` : '—';
   }
 
-  nomMes(mes) {
-    if (!/^\d{6}$/.test(String(mes ?? ''))) return String(mes ?? '—');
-    const data = new Date(Number(mes.slice(0, 4)), Number(mes.slice(4, 6)) - 1, 1);
-    return new Intl.DateTimeFormat('ca', { month: 'long', year: 'numeric' }).format(data);
+  /** Informes amb la data ja passada que no estan realitzats. */
+  endarrerits(informes) {
+    const avui = this.avui();
+    return informes.filter(informe => informe?.estat !== 'realitzat'
+      && /^\d{4}-\d{2}-\d{2}$/.test(informe?.data ?? '') && informe.data < avui);
   }
 
   /** Variant visual, lletra i text del popup d'un informe. */
   descriu(informe) {
     const estat = String(informe?.estat ?? '').trim();
-    const [lletra, descripcio] = ESTATS[estat] ?? ['?', informe?.text || estat || 'estat desconegut'];
-    const endarrerit = estat === 'pendent' && /^\d{6}$/.test(informe.mes) && informe.mes < this.mesActual();
+    const original = String(informe?.text ?? '').trim();
+    const [lletra, descripcio] = ESTATS[estat] ?? ['?', 'estat desconegut'];
+    const endarrerit = estat === 'pendent' && /^\d{4}-\d{2}-\d{2}$/.test(informe.data ?? '') && informe.data < this.avui();
     const variant = endarrerit ? 'endarrerit' : ESTATS[estat] ? estat : 'desconegut';
-    const original = informe?.text && ESTATS[estat] ? ` (${informe.text})` : '';
+    const quan = informe?.data ? dataCurta(informe.data) : 'Sense data';
     return {
       variant,
       lletra,
-      detall: `${this.nomMes(informe?.mes)}: ${endarrerit ? 'pendent d’omplir, mes ja acabat' : descripcio}${original}`,
+      detall: `${quan}: ${original || descripcio}${endarrerit ? ' · data ja passada' : ''}`,
     };
   }
 
@@ -60,8 +52,8 @@ export class InformesMensuals {
   render(informes) {
     const llista = this.document.createElement('ul');
     llista.className = 'sbid-powertoys-informes';
-    llista.setAttribute('aria-label', 'Informes mensuals');
-    for (const informe of [...informes].sort((a, b) => String(a.mes).localeCompare(String(b.mes)))) {
+    llista.setAttribute('aria-label', 'Informes periòdics');
+    for (const informe of [...informes].sort((a, b) => String(a.data ?? '').localeCompare(String(b.data ?? '')))) {
       const { variant, lletra, detall } = this.descriu(informe);
       const xip = this.document.createElement('li');
       xip.className = `sbid-powertoys-informes__informe sbid-powertoys-informes__informe--${variant}`;

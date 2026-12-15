@@ -31,6 +31,8 @@ export class PowerToysBootstrap {
 
     this.controller.initialize();
     this.window.sBidPowerToys = this.controller;
+    // Drecera de consola: llista els noms per poder-los eliminar de les traces.
+    this.window.nomsAlumnes = () => this.controller.nomsAlumnes();
     return true;
   }
 }

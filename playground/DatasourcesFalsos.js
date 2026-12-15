@@ -46,12 +46,12 @@ export class DatasourcesFalsos {
     };
   }
 
-  /** Informes mensuals inventats: encara no existeix el datasource real. */
+  /** Informes periòdics inventats, amb la forma del datasource `InformesPeriodics`. */
   informes() {
     return {
-      informesDelQuadern: async ({ quadern_id }) => {
+      informesPeriodics: async () => {
         await this.falla('informes');
-        return informesFalsos(this.quaderns.find(item => item.quadern_id === quadern_id));
+        return this.quaderns.flatMap(quadern => informesFalsos(quadern));
       },
     };
   }

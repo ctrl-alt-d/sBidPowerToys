@@ -174,23 +174,31 @@ export function respostaAgendaFalsa(diesSenseMarcar, mes, avui = new Date()) {
 }
 
 /**
- * Informes mensuals inventats d'un quadern amb acord en curs: un per mes des
- * de l'inici del curs. Els antics estan signats, els recents omplerts i el
- * mes actual pendent; qui fa temps que no marca dies té mesos endarrerits.
- * @returns {import('../src/componentsUI/InformesMensuals.js').InformeMensual[]}
+ * Informes periòdics inventats de l'acord en curs d'un quadern: un per mes
+ * (darrer dia) des de l'inici del curs fins al maig. Els passats estan
+ * realitzats, tret dels darrers de qui fa temps que no marca dies, i els
+ * futurs pendents.
+ * @returns {import('../src/datasources/informesPeriodics.js').InformePeriodic[]}
  */
 export function informesFalsos(quadern, avui = new Date()) {
-  if (!quadern?.acords.some(acord => acord.estat === 'En curs')) return [];
-  const mesos = [];
-  for (let data = new Date(anyInici(avui), 8, 1); data <= avui; data = new Date(data.getFullYear(), data.getMonth() + 1, 1)) {
-    mesos.push(`${data.getFullYear()}${String(data.getMonth() + 1).padStart(2, '0')}`);
-  }
+  const acord = quadern?.acords.find(item => item.estat === 'En curs');
+  if (!acord) return [];
+  const any = anyInici(avui);
+  const iso = data => `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`;
+  const dates = [];
+  for (let mes = 8; mes <= 16; mes += 1) dates.push(new Date(any, mes + 1, 0));
+  const passades = dates.filter(data => data < avui).length;
   const endarrerits = quadern.diesSenseMarcar > 20 ? 2 : quadern.diesSenseMarcar > 5 ? 1 : 0;
-  return mesos.map((mes, index) => {
-    const desDelFinal = mesos.length - 1 - index;
-    if (desDelFinal === 0) return { mes, estat: 'pendent', text: 'Pendent' };
-    if (desDelFinal <= endarrerits) return { mes, estat: 'pendent', text: 'Pendent' };
-    if (desDelFinal <= endarrerits + 1) return { mes, estat: 'omplert', text: "Omplert per l'alumne" };
-    return { mes, estat: 'signat', text: 'Signat' };
+  return dates.map((data, index) => {
+    const realitzat = index < passades - endarrerits;
+    return {
+      data: iso(data),
+      mes: iso(data).slice(0, 7).replace('-', ''),
+      descripcio: `Informe periòdic (${quadern.dades['Alumne/a']})`,
+      estat: realitzat ? 'realitzat' : 'pendent',
+      text: realitzat ? 'Realitzada' : "Pendent per part de l'alumne",
+      codi_acord: acord.document.split(' / ')[0],
+      valoracio_id: String(7000000 + index),
+    };
   });
 }

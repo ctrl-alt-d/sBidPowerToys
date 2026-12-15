@@ -27,5 +27,6 @@ import { DatasourcesFalsos } from './DatasourcesFalsos.js';
   });
   controller.initialize();
   window.sBidPowerToys = controller;
+  window.nomsAlumnes = () => controller.nomsAlumnes();
   if (parametres.get('obre') !== '0') controller.optionsBanner.openOverlay();
 })();
