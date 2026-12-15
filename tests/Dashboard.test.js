@@ -51,10 +51,10 @@ describe('Dashboard', () => {
         'Quaderns de Informàtica · Tancat', 'Quaderns de Informàtica · Qualificat',
       ][index]);
       expect([...table.querySelectorAll('th')].map(el => el.textContent)).toEqual([
-        'Alumne', 'Dates i incidències', 'Hores', 'Hores informades',
+        'Alumne ↑', 'Dates i incidències', 'Progrés ↕',
       ]);
       expect([...table.querySelector('tbody tr').cells].map(cell => cell.dataset.label)).toEqual([
-        'Alumne', 'Dates i incidències', 'Hores', 'Hores informades',
+        'Alumne', 'Dates i incidències', 'Progrés',
       ]);
     }
     expect([...tables[4].querySelectorAll('tbody button')].map(button => button.textContent))
@@ -68,7 +68,7 @@ describe('Dashboard', () => {
     expect(quaderns.map(quadern => quadern.quadern_id)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
   });
 
-  it('mostra el pendent de validar a Hores i les hores informades i pendents amb el mateix estil', async () => {
+  it('mostra les hores de cada quadern en una sola targeta', async () => {
     const quadern = fitxa('2090297', 'Anna', 'Informàtica');
     datasource.llistaQuaderns.mockResolvedValue([{
       ...quadern,
@@ -78,27 +78,147 @@ describe('Dashboard', () => {
     }]);
     await component.render(container);
     const cells = container.querySelector('tbody tr').cells;
-    expect(cells).toHaveLength(4);
+    expect(cells).toHaveLength(3);
     expect(cells[1].textContent).toBe('—');
-    expect([...cells[2].querySelectorAll('dt')].map(el => el.textContent))
-      .toEqual(['Hores curriculars', 'Exempció', 'Total a realitzar', 'Hores pendents de validar']);
-    expect([...cells[2].querySelectorAll('dd')].map(el => el.textContent)).toEqual(['600h', '15%', '515 h', '44 h ⚠️']);
-    const definitionList = cells[2].querySelector('dl');
-    expect(definitionList.classList).toContain('sbid-powertoys-dashboard__hours-list');
-    expect(definitionList.querySelector('dt').className).toBe('');
-    expect(definitionList.querySelector('dd').className).toBe('');
-    const resums = cells[3].querySelectorAll('span');
-    expect([...resums].map(el => el.textContent)).toEqual(['316 h informades', '199 h pendents d’informar']);
-    expect(resums[0].className).toBe(resums[1].className);
-    expect(getComputedStyle(resums[0]).fontSize).toBe(getComputedStyle(resums[1]).fontSize);
-    expect(cells[3].querySelector('small').textContent).toBe('61,36%');
-    const bars = cells[3].querySelectorAll('[role="progressbar"]');
-    expect(bars).toHaveLength(1);
-    expect([Number(bars[0].getAttribute('aria-valuenow')), Number(bars[0].getAttribute('aria-valuemax'))])
-      .toEqual([316, 515]);
-    expect(bars[0].querySelector('.sbid-powertoys-progress__bar').style.width).toBe(`${100 * 316 / 515}%`);
-    expect(bars[0].getAttribute('aria-valuetext')).toBe('316 de 515 h informades; 199 h pendents');
-    expect(bars[0].getAttribute('aria-label')).toContain('Anna · Quadern 2090297');
+    const targeta = cells[2].firstElementChild;
+    expect(cells[2].children).toHaveLength(1);
+    expect(targeta.classList).toContain('sbid-powertoys-hores');
+    expect(targeta.querySelector('.sbid-powertoys-hores__cap').textContent).toBe('316 h de 515 h informades61,36%');
+    expect(targeta.querySelectorAll('[role="progressbar"]')).toHaveLength(1);
+    expect([...targeta.querySelectorAll('dd')].map(el => el.textContent)).toEqual(['199 h', '44 h ⚠️', '600h', '15%']);
+  });
+
+  it('usa el bloc d’hores injectat', async () => {
+    const blocHores = { render: jest.fn(() => document.createElement('i')) };
+    component = new Dashboard({ document, datasource, detallQuadern, blocHores });
+    const quadern = fitxa('1', 'Anna', 'Informàtica');
+    datasource.llistaQuaderns.mockResolvedValue([quadern]);
+    await component.render(container);
+    expect(blocHores.render).toHaveBeenCalledWith(quadern);
+    expect(container.querySelector('tbody tr').cells[2].firstElementChild.tagName).toBe('I');
+  });
+
+  describe('ordenació', () => {
+    const noms = (taula = 0) => [...container.querySelectorAll('table')[taula].querySelectorAll('tbody button')]
+      .map(button => button.textContent);
+    const capcalera = (criteri, taula = 0) => container.querySelectorAll('table')[taula]
+      .querySelector(`th[data-ordre="${criteri}"]`);
+    const ordena = (criteri, taula = 0) => capcalera(criteri, taula).querySelector('button').click();
+    const ambHores = (id, alumne, informades, restants, estudi = 'Informàtica') => ({
+      ...fitxa(id, alumne, estudi), alumne_id: id,
+      hores_informades: informades, hores_restants_per_informar: restants,
+    });
+
+    it('ofereix l’ordenació a les capçaleres i no per l’últim dia marcat sense agenda', async () => {
+      datasource.llistaQuaderns.mockResolvedValue([fitxa('1', 'Anna', 'Informàtica')]);
+      await component.render(container);
+      expect([...container.querySelectorAll('th[data-ordre]')].map(th => th.dataset.ordre)).toEqual(['alumne', 'progres']);
+      expect(capcalera('alumne').getAttribute('aria-sort')).toBe('ascending');
+      expect(capcalera('progres').hasAttribute('aria-sort')).toBe(false);
+      expect(capcalera('progres').querySelector('button').type).toBe('button');
+      expect(container.querySelector('th:nth-child(2) button')).toBeNull();
+    });
+
+    it('ordena cada taula pel seu compte, inverteix el sentit i deixa al final els quaderns sense dada', async () => {
+      datasource.llistaQuaderns.mockResolvedValue([
+        ambHores('1', 'Anna', 50, 50), ambHores('2', 'Bernat', 10, 90), ambHores('3', 'Carla', null, null),
+        ambHores('4', 'Dídac', 90, 10), ambHores('5', 'Zoe', 10, 90, 'Administració'), ambHores('6', 'Abel', 90, 10, 'Administració'),
+      ]);
+      await component.render(container);
+      expect(noms(0)).toEqual(['Abel', 'Zoe']);
+      expect(noms(1)).toEqual(['Anna', 'Bernat', 'Carla', 'Dídac']);
+
+      ordena('progres', 1);
+      expect(capcalera('progres', 1).textContent).toBe('Progrés ↑');
+      expect(capcalera('progres', 1).getAttribute('aria-sort')).toBe('ascending');
+      expect(capcalera('alumne', 1).textContent).toBe('Alumne ↕');
+      expect(capcalera('alumne', 1).hasAttribute('aria-sort')).toBe(false);
+      expect(noms(1)).toEqual(['Bernat', 'Anna', 'Dídac', 'Carla']);
+      expect(noms(0)).toEqual(['Abel', 'Zoe']);
+      expect(capcalera('alumne', 0).getAttribute('aria-sort')).toBe('ascending');
+
+      ordena('progres', 1);
+      expect(capcalera('progres', 1).textContent).toBe('Progrés ↓');
+      expect(capcalera('progres', 1).getAttribute('aria-sort')).toBe('descending');
+      expect(noms(1)).toEqual(['Dídac', 'Anna', 'Bernat', 'Carla']);
+
+      ordena('alumne', 0);
+      expect(noms(0)).toEqual(['Zoe', 'Abel']);
+      expect(noms(1)).toEqual(['Dídac', 'Anna', 'Bernat', 'Carla']);
+    });
+
+    it('conserva l’ordre de cada taula en actualitzar i la navegació del detall segueix l’ordre visible', async () => {
+      const quaderns = [ambHores('1', 'Anna', 50, 50), ambHores('2', 'Bernat', 10, 90), ambHores('3', 'Carla', 90, 10)];
+      datasource.llistaQuaderns.mockResolvedValue(quaderns);
+      await component.render(container);
+      ordena('progres');
+      await component.carrega();
+      expect(capcalera('progres').getAttribute('aria-sort')).toBe('ascending');
+      expect(noms()).toEqual(['Bernat', 'Anna', 'Carla']);
+      container.querySelectorAll('tbody button')[1].click();
+      const [, obert, , opcions] = detallQuadern.render.mock.calls[0];
+      expect(obert).toBe(quaderns[0]);
+      expect(opcions.navegacio.anterior.etiqueta).toBe('Bernat');
+      expect(opcions.navegacio.seguent.etiqueta).toBe('Carla');
+    });
+
+    it('ordena per l’últim dia marcat quan arriben les dates: cap dia primer i els errors al final', async () => {
+      const dates = { 1: '2026-12-10', 2: null, 3: '2026-11-02', 4: new Error('caducada') };
+      const agenda = {
+        limitMesos: 12,
+        ultimDiaMarcat: jest.fn(id => dates[id] instanceof Error ? Promise.reject(dates[id]) : Promise.resolve(dates[id])),
+      };
+      component = new Dashboard({ document, datasource, detallQuadern, agenda });
+      datasource.llistaQuaderns.mockResolvedValue([
+        ambHores('1', 'Anna', 0, 0), ambHores('2', 'Bernat', 0, 0), ambHores('3', 'Carla', 0, 0), ambHores('4', 'Dídac', 0, 0),
+      ]);
+      await component.render(container);
+      ordena('ultim');
+      expect(noms()).toEqual(['Anna', 'Bernat', 'Carla', 'Dídac']);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(noms()).toEqual(['Bernat', 'Carla', 'Anna', 'Dídac']);
+      ordena('ultim');
+      expect(noms()).toEqual(['Anna', 'Carla', 'Bernat', 'Dídac']);
+    });
+  });
+
+  describe('informes mensuals', () => {
+    const quadern = { ...fitxa('1', 'Anna', 'Informàtica'), acords: [{ estat: 'En curs', dates: 'de 14/09/2026 a 28/05/2027' }] };
+
+    it('mostra els informes sota les dates amb el component injectat', async () => {
+      const llista = [{ mes: '202611', estat: 'signat' }];
+      const informes = { informesDelQuadern: jest.fn().mockResolvedValue(llista) };
+      const informesMensuals = { render: jest.fn(() => document.createElement('ul')) };
+      component = new Dashboard({ document, datasource, detallQuadern, informes, informesMensuals });
+      datasource.llistaQuaderns.mockResolvedValue([quadern]);
+      await component.render(container);
+      const cell = container.querySelector('tbody tr').cells[1];
+      expect(cell.querySelector('.sbid-powertoys-dashboard__dates').textContent).toBe('de 14/09/2026 a 28/05/2027');
+      expect(cell.querySelector('.sbid-powertoys-dashboard__informes').getAttribute('aria-busy')).toBe('true');
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(informes.informesDelQuadern).toHaveBeenCalledWith(quadern);
+      expect(informesMensuals.render).toHaveBeenCalledWith(llista);
+      expect(cell.querySelector('.sbid-powertoys-dashboard__informes').getAttribute('aria-busy')).toBe('false');
+      expect(cell.querySelector('.sbid-powertoys-dashboard__informes ul')).not.toBeNull();
+    });
+
+    it('no mostra res sense informes ni quan falla la consulta, i no hi ha contenidor sense datasource', async () => {
+      const error = new Error('caducada');
+      const informes = { informesDelQuadern: jest.fn().mockResolvedValueOnce([]).mockRejectedValueOnce(error) };
+      const logger = { error: jest.fn() };
+      component = new Dashboard({ document, datasource, detallQuadern, informes, logger });
+      datasource.llistaQuaderns.mockResolvedValue([quadern, { ...quadern, quadern_id: '2' }]);
+      await component.render(container);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const contenidors = container.querySelectorAll('.sbid-powertoys-dashboard__informes');
+      expect([...contenidors].map(el => el.children.length)).toEqual([0, 0]);
+      expect([...contenidors].map(el => el.getAttribute('aria-busy'))).toEqual(['false', 'false']);
+      expect(logger.error).toHaveBeenCalledWith('Error en consultar els informes mensuals', error);
+
+      component = new Dashboard({ document, datasource, detallQuadern });
+      await component.render(container);
+      expect(container.querySelector('.sbid-powertoys-dashboard__informes')).toBeNull();
+    });
   });
 
   it('mostra les dates i incidències només dels acords en curs', async () => {
@@ -118,46 +238,6 @@ describe('Dashboard', () => {
     const dates = [...container.querySelectorAll('tbody tr')].map(row => row.cells[1].textContent);
     expect(dates).toEqual(['01/09/2025 - 30/06/2026 Incidència pendent · <b>01/09/2026 - 30/06/2027</b>', '—']);
     expect(container.querySelector('tbody img, tbody b')).toBeNull();
-  });
-
-  it.each([
-    [null, null, null], [undefined, undefined, null], [0, 0, null],
-    [0, 515, [0, 515]], [515, 0, [515, 515]], [0.5, 1.5, [0.5, 2]],
-    [316, null, null], [null, 199, null], [NaN, 199, null], [316, -1, null],
-  ])('tracta les hores %s i el pendent %s sense fabricar un progrés', async (completades, restants, valors) => {
-    datasource.llistaQuaderns.mockResolvedValue([{
-      ...fitxa('1', 'Anna', 'Informàtica', 'Qualificat'),
-      hores_informades: completades, hores_restants_per_informar: restants,
-      hores_validades: null, hores_restants_per_validar: null,
-    }]);
-    await component.render(container);
-    const cells = container.querySelector('tbody tr').cells;
-    expect(cells[3].children[0].textContent).toBe(`${Number.isFinite(completades)
-      ? `${new Intl.NumberFormat('ca').format(completades)} h` : '—'} informades`);
-    expect(cells[3].children[1].textContent).toBe(`${Number.isFinite(restants)
-      ? `${new Intl.NumberFormat('ca').format(restants)} h` : '—'} pendents d’informar`);
-    expect([...cells[2].querySelectorAll('dd')].map(el => el.textContent)).toEqual([
-      '—', '—', Number.isFinite(completades) && Number.isFinite(restants)
-        ? `${new Intl.NumberFormat('ca').format(completades + restants)} h` : '—',
-      '—',
-    ]);
-    const bar = cells[3].querySelector('[role="progressbar"]');
-    if (valors) {
-      expect([Number(bar.getAttribute('aria-valuenow')), Number(bar.getAttribute('aria-valuemax'))]).toEqual(valors);
-    } else expect(bar).toBeNull();
-    expect(container.textContent).not.toMatch(/NaN|Infinity/);
-  });
-
-  it('conserva zero hores pendents de validar i l’exempció del 0%', async () => {
-    const quadern = fitxa('1', 'Anna', 'Informàtica');
-    datasource.llistaQuaderns.mockResolvedValue([{
-      ...quadern, dades: { ...quadern.dades, Exempció: '0%' }, hores_restants_per_validar: 0,
-    }]);
-    await component.render(container);
-    const cells = container.querySelector('tbody tr').cells;
-    expect(cells[2].querySelectorAll('dd')[1].textContent).toBe('0%');
-    expect(cells[2].querySelectorAll('dd')[3].textContent).toBe('0 h');
-    expect(cells[3].querySelector('[role="progressbar"]')).toBeNull();
   });
 
   it.each([0, 40, 40.01, 44, null, undefined, NaN, Infinity])(
@@ -189,8 +269,8 @@ describe('Dashboard', () => {
     await Promise.resolve();
     expect(quadernsDatasource.consultaQuadern).toHaveBeenCalledTimes(1);
     expect(quadernsDatasource.consultaQuadern).toHaveBeenCalledWith('456', '547');
-    expect(container.querySelector('h3').textContent).toBe('Quadern 456');
-    expect(container.querySelector('dd').textContent).toBe('Anna');
+    expect(container.querySelector('.sbid-powertoys-quadern__ref').textContent).toBe('Quadern 456');
+    expect(container.querySelector('h3').textContent).toBe('Anna');
     container.scrollTop = 0;
     const back = container.querySelector('[data-action="torna"]');
     expect(back.textContent).toBe('← Torna a la llista de quaderns');
@@ -219,7 +299,7 @@ describe('Dashboard', () => {
 
     container.querySelectorAll('tbody button')[0].click();
     await Promise.resolve();
-    expect(container.querySelector('h3').textContent).toBe('Quadern 1');
+    expect(container.querySelector('.sbid-powertoys-quadern__ref').textContent).toBe('Quadern 1');
     expect(container.querySelector('[data-action="anterior"]').hidden).toBe(true);
     expect(container.querySelector('[data-action="seguent"]').textContent).toBe('Bernat →');
     expect(container.querySelector('[data-action="seguent"]').getAttribute('aria-label'))
@@ -227,14 +307,14 @@ describe('Dashboard', () => {
 
     container.querySelector('[data-action="seguent"]').click();
     await Promise.resolve();
-    expect(container.querySelector('h3').textContent).toBe('Quadern 2');
+    expect(container.querySelector('.sbid-powertoys-quadern__ref').textContent).toBe('Quadern 2');
     expect(container.querySelector('[data-action="anterior"]').textContent).toBe('← Anna');
     expect(container.querySelector('[data-action="seguent"]').textContent).toBe('Zoe →');
     expect(document.activeElement).toBe(container.querySelector('[data-action="seguent"]'));
 
     container.querySelector('[data-action="seguent"]').click();
     await Promise.resolve();
-    expect(container.querySelector('h3').textContent).toBe('Quadern 3');
+    expect(container.querySelector('.sbid-powertoys-quadern__ref').textContent).toBe('Quadern 3');
     expect(container.querySelector('[data-action="seguent"]').hidden).toBe(true);
     expect(quadernsDatasource.consultaQuadern).toHaveBeenCalledTimes(3);
 
@@ -318,7 +398,7 @@ describe('Dashboard', () => {
     expect(container.querySelector('h4').textContent).toBe(html);
     expect(container.querySelector('h5').textContent).toBe(html);
     expect(container.querySelector('tbody button').textContent).toBe(html);
-    expect([...container.querySelectorAll('dd')].slice(0, 2).map(el => el.textContent)).toEqual([html, html]);
+    expect([...container.querySelectorAll('.sbid-powertoys-hores__detall dd')].map(el => el.textContent)).toEqual([html, html]);
     expect(container.querySelector('img')).toBeNull();
     datasource.llistaQuaderns.mockRejectedValueOnce(new Error(html));
     await component.carrega();
@@ -326,20 +406,25 @@ describe('Dashboard', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
-  it('mostra l’últim dia marcat a la cel·la Hores quan hi ha datasource d’agenda', async () => {
+  it('mostra l’últim dia marcat en una columna pròpia quan hi ha datasource d’agenda', async () => {
     const agenda = { ultimDiaMarcat: jest.fn().mockResolvedValue('2026-11-18') };
     component = new Dashboard({ document, datasource, detallQuadern, agenda });
     datasource.llistaQuaderns.mockResolvedValue([
       { ...fitxa('1', 'Anna', 'Informàtica'), alumne_id: '2412239' },
+      fitxa('2', 'Bernat', 'Informàtica'),
     ]);
     await component.render(container);
+    expect(container.querySelector('tbody tr').cells[3].textContent).toBe('…');
     await new Promise(resolve => setTimeout(resolve, 0));
+    expect(agenda.ultimDiaMarcat).toHaveBeenCalledTimes(1);
     expect(agenda.ultimDiaMarcat).toHaveBeenCalledWith('2412239');
-    const cell = container.querySelectorAll('tbody tr')[0].cells[2];
-    expect([...cell.querySelectorAll('dt')].map(el => el.textContent)).toEqual([
-      'Hores curriculars', 'Exempció', 'Total a realitzar', 'Hores pendents de validar', 'Últim dia marcat',
+    expect([...container.querySelectorAll('th')].map(el => el.textContent)).toEqual([
+      'Alumne ↑', 'Dates i incidències', 'Progrés ↕', 'Últim dia marcat ↕',
     ]);
-    expect([...cell.querySelectorAll('dd')].pop().textContent).toBe('18/11/2026');
+    const files = container.querySelectorAll('tbody tr');
+    expect(files[0].cells[3].dataset.label).toBe('Últim dia marcat');
+    expect(files[0].cells[3].textContent).toBe('18/11/2026');
+    expect(files[1].cells[3].textContent).toBe('—');
   });
 
   it('consulta una sola vegada per alumne i omple totes les files del mateix alumne', async () => {
@@ -353,11 +438,11 @@ describe('Dashboard', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(agenda.ultimDiaMarcat).toHaveBeenCalledTimes(1);
     for (const file of container.querySelectorAll('tbody tr')) {
-      expect([...file.cells[2].querySelectorAll('dd')].pop().textContent).toBe('01/12/2026');
+      expect(file.cells[3].textContent).toBe('01/12/2026');
     }
   });
 
-  it('mostra «Cap dia marcat en els darrers12 mesos» sense data i «—» amb error sense trenkar el render', async () => {
+  it('mostra «Cap dia marcat en els darrers 12 mesos» sense data i «—» amb error sense trencar el render', async () => {
     const error = new Error('La sessió ha caducat.');
     const agenda = {
       limitMesos: 12,
@@ -372,9 +457,8 @@ describe('Dashboard', () => {
     await component.render(container);
     await new Promise(resolve => setTimeout(resolve, 0));
     const files = container.querySelectorAll('tbody tr');
-    expect([...files[0].cells[2].querySelectorAll('dd')].pop().textContent)
-      .toBe('Cap dia marcat en els darrers 12 mesos');
-    expect([...files[1].cells[2].querySelectorAll('dd')].pop().textContent).toBe('—');
+    expect(files[0].cells[3].textContent).toBe('Cap dia marcat en els darrers 12 mesos');
+    expect(files[1].cells[3].textContent).toBe('—');
     expect(logger.error).toHaveBeenCalledWith('Error en consultar l’últim dia marcat', error);
   });
 });

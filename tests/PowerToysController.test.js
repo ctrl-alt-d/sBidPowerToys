@@ -75,7 +75,7 @@ describe('PowerToysController', () => {
     let resolve;
     quadernsDatasource.consultaQuadern.mockReturnValueOnce(new Promise(done => { resolve = done; }));
     content.querySelector('tbody button').click();
-    expect(content.querySelector('h3').textContent).toBe('Quadern 456');
+    expect(content.querySelector('.sbid-powertoys-quadern__ref').textContent).toBe('Quadern 456');
     controller.optionsBanner.agreementsButton.click();
     await Promise.resolve();
     resolve(fitxa);

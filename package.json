@@ -1,11 +1,12 @@
 {
   "name": "sbid-powertoys",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Millores d'interfície per a la plataforma sBid.",
   "private": true,
   "scripts": {
     "sync-version": "node ./build/sync-version.js",
     "build": "pnpm run sync-version && node ./build/esbuild.config.js",
+    "playground": "node ./build/playground.js",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./tests/jest.config.js --silent"
   },
   "keywords": [

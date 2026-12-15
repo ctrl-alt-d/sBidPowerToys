@@ -12,7 +12,7 @@ import { Dashboard } from './componentsUI/Dashboard.js';
  * Connecta els datasources, els components i la navegació de les eines.
  */
 export class PowerToysController {
-  constructor({ logger, document, optionsBanner, acordsDatasource, quadernsDatasource, agendaDatasource, agendaCalendari, detallQuadern, llistaAcordsTest, dashboard } = {}) {
+  constructor({ logger, document, optionsBanner, acordsDatasource, quadernsDatasource, agendaDatasource, informesDatasource = null, agendaCalendari, detallQuadern, llistaAcordsTest, dashboard } = {}) {
     this.logger = logger;
     this.document = document;
     this.acordsDatasource = acordsDatasource ?? new Acords({ document });
@@ -38,6 +38,8 @@ export class PowerToysController {
       }),
       detallQuadern: this.detallQuadern,
       agenda: this.agendaDatasource,
+      // Encara no hi ha datasource real d'informes mensuals: només s'injecta des del playground.
+      informes: informesDatasource,
       logger,
     });
     this.optionsBanner = optionsBanner ?? new OptionsBanner({

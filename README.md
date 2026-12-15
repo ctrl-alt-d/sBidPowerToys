@@ -15,6 +15,18 @@ pnpm run build
 La compilació genera `dist/script.user.js`, que es pot instal·lar des de
 Tampermonkey durant el desenvolupament.
 
+## Playground
+
+`pnpm run playground` serveix a `http://127.0.0.1:8123/` una pàgina falsa amb
+el mateix controlador del userscript i datasources falsos
+(`playground/`). Totes les dades són inventades i no es fa cap petició a
+sBid, de manera que es pot treballar la interfície sense sessió ni dades
+reals. Cada recàrrega recompila el codi de `src/`.
+
+Paràmetres de la URL: `?retard=300` (latència en ms de cada consulta),
+`?error=quaderns|acords|agenda|informes` (fa fallar un datasource) i `?obre=0` (no
+obre l'overlay en carregar). El port es canvia amb la variable `PORT`.
+
 ## Estructura
 
 - `src/`: codi font modular del userscript.
@@ -38,25 +50,46 @@ del quadern a pantalles estretes.
 En obrir sBidPowerToys es carrega directament el «Dashboard». La barra de
 progrés mostra quants quaderns s’han carregat respecte del total. «Veure
 acords» queda disponible com a acció secundària de la capçalera.
-Mostra una taula per estat i estudi amb les columnes **Alumne**, **Hores** i
-**Hores informades**, ordenada alfabèticament pel nom de l’alumne. Les taules
-de l’estat «Pendent» van primer, la resta d’estats al mig i «Qualificat» al
-final. La capçalera de cada taula indica l’estudi i l’estat. Clicar el nom obre la fitxa del
-quadern; «Torna a la llista de quaderns» recupera la llista i la posició sense
-recarregar-la.
+Mostra una taula per estudi i estat amb les columnes **Alumne**, **Dates i
+incidències**, **Progrés** i **Últim dia marcat**. Les taules de l’estat
+«Pendent» van primer, la resta d’estats al mig i «Qualificat» al final. La
+capçalera de cada taula indica l’estudi i l’estat. Clicar el nom obre la fitxa
+del quadern; «Torna a la llista de quaderns» recupera la llista i la posició
+sense recarregar-la.
+
+Cada taula s’ordena pel seu compte clicant les capçaleres «Alumne», «Progrés»
+(percentatge d’hores informades) o «Últim dia marcat»; tornar a clicar la
+capçalera activa n’inverteix el sentit. Els quaderns sense la dada queden
+sempre al final, i un alumne sense cap dia marcat es considera el més
+endarrerit. L’ordre de cada taula es conserva en actualitzar, i la navegació
+anterior/següent de la fitxa segueix l’ordre visible.
+
+«Dates i incidències» mostra les dates dels acords en curs i, si el Dashboard
+rep un datasource d’informes (`informes.informesDelQuadern(quadern)`), un xip
+per informe mensual (`src/componentsUI/InformesMensuals.js`): mes (`11/26`),
+color i lletra d’estat (S signat, O omplert per l’alumne, P pendent; vermell
+si el mes pendent ja ha acabat) i un popup amb el detall. **Encara no hi ha
+cap datasource real d’informes mensuals**: només el playground n’injecta un
+de fals, i a sBid la columna mostra només les dates.
 
 En pantalles estretes, cada fila del dashboard es transforma en una targeta
 amb les etiquetes de camp visibles. La resta de taules mantenen desplaçament
 horitzontal i la capçalera reorganitza les accions per aprofitar l’amplada.
 
-La columna «Hores» mostra les hores curriculars, l'exempció i el total a
-realitzar (hores informades + hores restants per informar), així com les hores
-pendents de validar, amb un avís ⚠️ quan superen les 40 h. «Hores informades»
-mostra les hores informades i les pendents d'informar amb la mateixa mida de
-lletra, i una barra amb el percentatge d'hores informades sobre aquest total.
-Si sBid no proporciona els comptadors (com en la captura d'un quadern
-qualificat), es mostra «—» sense inventar un progrés. El detall dels acords
-separa les hores reals i estimades en dues columnes.
+La columna «Progrés» és una targeta (`src/componentsUI/BlocHores.js`): hores
+informades sobre el total a realitzar (hores informades + hores restants per
+informar) amb barra i percentatge, les xifres «Falten per informar» i
+«Pendents de validar» (ressaltada amb ⚠️ quan supera les 40 h) i, en petit,
+les hores curriculars i l’exempció. Si sBid no proporciona els comptadors
+(com en un quadern qualificat), es mostra «—» sense inventar un progrés. El
+detall dels acords separa les hores reals i estimades en dues columnes.
+
+La fitxa del quadern té el nom de l’alumne com a títol, amb l’estat, l’estudi
+i l’ID del quadern a sota. A continuació mostra la targeta d’hores (amb les
+hores validades) i la taula d’acords, amb l’agenda al costat en pantalles
+amples. Els camps de la capçalera de sBid que no tenen lloc propi surten a
+«Altres dades del quadern», abans de la qualificació, les resolucions i els
+reconeixements.
 
 La llista inclou els quaderns dels acords del curs actual i dels cursos
 adjacents que consulta el datasource existent. Cada ID apareix una sola

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Playground · sBid PowerToys</title>
+  <style>
+    /* Estils «hostils» semblants als d'una pàgina Bootstrap antiga, per
+       comprovar que el CSS del userscript no en depèn ni s'hi barreja. */
+    body { margin: 0; font-family: "Helvetica Neue", Arial, sans-serif; font-size: 14px; color: #333; background: #f5f5f5; }
+    table { border-collapse: collapse; }
+    td, th { padding: 8px; font-size: 13px; }
+    button { font-size: 12px; text-transform: uppercase; }
+    h3, h4, h5 { color: #a00; font-weight: 300; }
+    .pagina-falsa__barra { padding: 12px 24px; background: #2c3e50; color: #fff; }
+    .pagina-falsa__cos { max-width: 60rem; margin: 5rem auto; padding: 0 24px; }
+    .pagina-falsa__avis { padding: 12px 16px; border: 1px solid #f0c36d; background: #fff8e1; }
+  </style>
+</head>
+<body>
+  <div class="pagina-falsa__barra">Pàgina falsa · no és sBid</div>
+  <div class="pagina-falsa__cos">
+    <p class="pagina-falsa__avis">
+      Playground de sBid PowerToys. Totes les dades són inventades i no es fa
+      cap petició a sBid. Paràmetres: <code>?retard=300</code>,
+      <code>?error=quaderns|acords|agenda|informes</code>, <code>?obre=0</code>.
+    </p>
+  </div>
+  <script src="dist/playground.js"></script>
+</body>
+</html>
