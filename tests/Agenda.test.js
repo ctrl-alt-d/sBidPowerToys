@@ -161,4 +161,65 @@ describe('Agenda', () => {
     ]);
     expect(dades.resum).toEqual({ marcat: 1, tasques: 0, festa: 0, info: 0, baixa: 0, buit: 0 });
   });
+
+  describe('resumDies', () => {
+    const mesos = fetch => fetch.mock.calls.map(([, { body }]) => new URLSearchParams(body).get('dia').slice(0, 6));
+    const ambMesos = (respostes, opcions) => {
+      const { datasource, fetch } = entorn(opcions);
+      fetch.mockImplementation(async (url, { body }) => resposta(respostes[new URLSearchParams(body).get('dia').slice(0, 6)] ?? ''));
+      return { datasource, fetch };
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers({ now: new Date(2026, 11, 15, 10) });
+    });
+
+    it('compta els dies amb tasques sense marcar anteriors a avui i troba l’últim dia marcat', async () => {
+      const { datasource, fetch } = ambMesos({
+        202612: '1-AgCellInfo,2-AgCellData,8-AgCellFesta,9-AgCellBaixa,14-AgCellData,15-AgCellData,16-AgCellData',
+        202611: '3-AgCellData,4-AgCellInfo,5-AgCellData',
+        202610: '1-AgCellData',
+      });
+      await expect(datasource.resumDies('2412239', { des: '2026-11-03', fins: '2027-05-28' }))
+        .resolves.toEqual({ ultim: '2026-12-01', ultimDesconegut: false, noInformats: 4 });
+      expect(mesos(fetch)).toEqual(['202612', '202611']);
+    });
+
+    it('comença al mes de fi si el període ja ha acabat i no passa de limitMesos', async () => {
+      const { datasource, fetch } = ambMesos({ 202605: '28-AgCellData', 202604: '7-AgCellInfo' }, { limitMesos: 3 });
+      await expect(datasource.resumDies('2412239', { des: '2025-09-15', fins: '2026-05-29' }))
+        .resolves.toEqual({ ultim: '2026-04-07', ultimDesconegut: false, noInformats: 1 });
+      expect(mesos(fetch)).toEqual(['202605', '202604', '202603']);
+    });
+
+    it('sense període s’atura al primer mes sense dies marcats ni amb tasques', async () => {
+      const { datasource, fetch } = ambMesos({ 202612: '1-AgCellData', 202611: '1-AgCellFesta', 202610: '1-AgCellData' });
+      await expect(datasource.resumDies('2412239')).resolves.toEqual({ ultim: null, ultimDesconegut: false, noInformats: 1 });
+      expect(mesos(fetch)).toEqual(['202612', '202611']);
+    });
+
+    it('no consulta els mesos omesos i conserva l’últim dia marcat si és posterior', async () => {
+      const { datasource, fetch } = ambMesos({ 202612: '1-AgCellInfo,2-AgCellData', 202611: '3-AgCellData', 202610: '1-AgCellData' });
+      await expect(datasource.resumDies('2412239', { des: '2026-10-01', mesosOmesos: new Set(['202611']) }))
+        .resolves.toEqual({ ultim: '2026-12-01', ultimDesconegut: false, noInformats: 2 });
+      expect(mesos(fetch)).toEqual(['202612', '202610']);
+    });
+
+    it('dona l’últim dia marcat per desconegut si pot ser en un mes omès, i els mesos omesos compten per al límit', async () => {
+      const { datasource, fetch } = ambMesos({ 202612: '1-AgCellData', 202610: '1-AgCellInfo' }, { limitMesos: 3 });
+      await expect(datasource.resumDies('2412239', { des: '2026-01-01', mesosOmesos: new Set(['202611']) }))
+        .resolves.toEqual({ ultim: null, ultimDesconegut: true, noInformats: 1 });
+      expect(mesos(fetch)).toEqual(['202612', '202610']);
+    });
+
+    it('no consulta res sense entitat ni si el període encara no ha començat, i propaga els errors', async () => {
+      const { datasource, fetch } = entorn();
+      await expect(datasource.resumDies('')).resolves.toEqual({ ultim: null, ultimDesconegut: false, noInformats: 0 });
+      await expect(datasource.resumDies('2412239', { des: '2027-01-10', fins: '2027-05-28' }))
+        .resolves.toEqual({ ultim: null, ultimDesconegut: false, noInformats: 0 });
+      expect(fetch).not.toHaveBeenCalled();
+      fetch.mockRejectedValueOnce(new TypeError('Xarxa caiguda'));
+      await expect(datasource.resumDies('2412239')).rejects.toThrow('Xarxa caiguda');
+    });
+  });
 });

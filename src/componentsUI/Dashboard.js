@@ -7,12 +7,12 @@ const COLUMNES = [
   ['alumne', 'Alumne'],
   [null, 'Dates i incidències'],
   ['progres', 'Progrés'],
-  ['ultim', 'Últim dia marcat'],
+  ['noInformats', 'Dies no informats'],
 ];
 
 /**
  * Mostra els quaderns agrupats per estat i estudi. Cada taula s'ordena pel
- * seu compte en clicar les capçaleres d'Alumne, Progrés o Últim dia marcat.
+ * seu compte en clicar les capçaleres d'Alumne, Progrés o Dies no informats.
  */
 export class Dashboard {
   constructor({ document, datasource, detallQuadern, agenda = null, informes = null, blocHores, informesMensuals, logger } = {}) {
@@ -27,13 +27,15 @@ export class Dashboard {
     this.ordreTaules = new Map();
     this.grups = [];
     this.botoDe = new Map();
-    this.ultimDia = new Map();
+    this.resumDies = new Map();
     this.root = null;
     this.container = null;
     this.carregant = false;
     this.ordre = [];
     this.scrollLlista = 0;
-    this.peticionsDiaMarcats = new Map();
+    this.peticionsResumDies = new Map();
+    this.periodes = new Map();
+    this.codisAcords = new Map();
   }
 
   render(container) {
@@ -130,8 +132,10 @@ export class Dashboard {
     this.ordre = [];
     this.grups = [];
     this.botoDe = new Map();
-    this.ultimDia = new Map();
-    this.peticionsDiaMarcats = new Map();
+    this.resumDies = new Map();
+    this.peticionsResumDies = new Map();
+    this.periodes = this.periodesAlumnes(quaderns);
+    this.codisAcords = this.codisAcordsAlumnes(quaderns);
     this.peticioInformes = null;
     const estudis = new Map();
     const ordre = new Intl.Collator('ca', { sensitivity: 'base', numeric: true });
@@ -143,7 +147,7 @@ export class Dashboard {
       if (!estats.has(estat)) estats.set(estat, []);
       estats.get(estat).push(quadern);
     }
-    const columnes = COLUMNES.filter(([clau]) => clau !== 'ultim' || this.agenda);
+    const columnes = COLUMNES.filter(([clau]) => clau !== 'noInformats' || this.agenda);
     const prioritat = estat => estat === 'Pendent' ? 0 : estat === 'Qualificat' ? 2 : 1;
     for (const [estudi, estats] of [...estudis].sort(([a], [b]) => ordre.compare(a, b))) {
       const studySection = this.document.createElement('section');
@@ -214,10 +218,10 @@ export class Dashboard {
           hores.dataset.label = 'Progrés';
           hores.append(targetaHores);
           if (this.agenda) {
-            const ultim = row.insertCell();
-            ultim.dataset.label = 'Últim dia marcat';
-            ultim.className = 'sbid-powertoys-dashboard__ultim-dia';
-            this.mostraUltimDiaMarcat(ultim, quadern);
+            const noInformats = row.insertCell();
+            noInformats.dataset.label = 'Dies no informats';
+            noInformats.className = 'sbid-powertoys-dashboard__no-informats';
+            this.mostraDiesNoInformats(noInformats, quadern);
           }
           files.push({ quadern, row });
         }
@@ -267,13 +271,13 @@ export class Dashboard {
 
   /**
    * Valor d'ordenació d'un quadern; null vol dir «sense dada» i va sempre al
-   * final. Un alumne sense cap dia marcat és el més endarrerit (cadena buida).
+   * final.
    */
   valorOrdre(quadern, criteri) {
     if (criteri === 'progres') return this.blocHores.progres(quadern);
-    if (criteri === 'ultim') {
-      const resultat = this.ultimDia.get(quadern.alumne_id);
-      return !resultat || resultat.error ? null : resultat.data ?? '';
+    if (criteri === 'noInformats') {
+      const resultat = this.resumDies.get(quadern.alumne_id);
+      return !resultat || resultat.error ? null : resultat.noInformats;
     }
     return null;
   }
@@ -351,8 +355,7 @@ export class Dashboard {
         etiqueta.textContent = estat;
         bloc.append(' ', etiqueta);
       }
-      // El `document` d'un acord és «codi / codi provisional».
-      const codi = String(acord?.document ?? '').split('/')[0].trim();
+      const codi = this.codiAcord(acord);
       if (this.informes && codi) {
         const contenidor = this.document.createElement('div');
         contenidor.className = 'sbid-powertoys-dashboard__informes';
@@ -393,41 +396,117 @@ export class Dashboard {
   }
 
   /**
-   * Omple la cel·la amb l'últim dia marcat de l'alumne (una sola consulta
-   * per render i alumne): data, avís de cap dia marcat o `—` si falla.
+   * Període de pràctiques de cada alumne (`alumne_id` → `{ des, fins }` en
+   * ISO): la data més antiga i la més nova que apareixen al text de dates
+   * dels acords de tots els seus quaderns. Acota els mesos d'agenda a consultar.
    */
-  mostraUltimDiaMarcat(cell, quadern) {
+  periodesAlumnes(quaderns) {
+    const periodes = new Map();
+    for (const quadern of quaderns) {
+      if (!quadern.alumne_id) continue;
+      for (const acord of quadern.acords ?? []) {
+        for (const [, dia, mes, any] of String(acord?.dates ?? '').matchAll(/\b(\d{2})\/(\d{2})\/(\d{4})\b/g)) {
+          const data = `${any}-${mes}-${dia}`;
+          const periode = periodes.get(quadern.alumne_id) ?? { des: data, fins: data };
+          if (data < periode.des) periode.des = data;
+          if (data > periode.fins) periode.fins = data;
+          periodes.set(quadern.alumne_id, periode);
+        }
+      }
+    }
+    return periodes;
+  }
+
+  /** Codi d'un acord: el seu `document` és «codi / codi provisional». */
+  codiAcord(acord) {
+    return String(acord?.document ?? '').split('/')[0].trim();
+  }
+
+  /** Codis dels acords de tots els quaderns de cada alumne (`alumne_id` → `Set`). */
+  codisAcordsAlumnes(quaderns) {
+    const codis = new Map();
+    for (const { alumne_id, acords } of quaderns) {
+      if (!alumne_id) continue;
+      if (!codis.has(alumne_id)) codis.set(alumne_id, new Set());
+      for (const acord of acords ?? []) {
+        const codi = this.codiAcord(acord);
+        if (codi) codis.get(alumne_id).add(codi);
+      }
+    }
+    return codis;
+  }
+
+  /**
+   * Mesos (YYYYMM) amb tots els informes periòdics d'aquests acords
+   * realitzats: no cal consultar-ne l'agenda. Buit si no hi ha informes.
+   */
+  mesosRealitzats(informes, codis) {
+    const realitzats = new Map();
+    for (const { codi_acord, mes, estat } of informes ?? []) {
+      if (!mes || !codis?.has(codi_acord)) continue;
+      realitzats.set(mes, (realitzats.get(mes) ?? true) && estat === 'realitzat');
+    }
+    return new Set([...realitzats].filter(([, realitzat]) => realitzat).map(([mes]) => mes));
+  }
+
+  /** Consulta l'agenda d'un alumne sense els mesos amb l'informe realitzat. */
+  async consultaResumDies(alumne_id) {
+    const periode = this.periodes.get(alumne_id);
+    const codis = this.codisAcords.get(alumne_id);
+    const informes = this.informes && codis?.size ? await this.informesPeriodics() : null;
+    return this.agenda.resumDies(alumne_id, { ...periode, mesosOmesos: this.mesosRealitzats(informes, codis) });
+  }
+
+  /**
+   * Omple la cel·la amb els dies no informats de l'alumne (dies amb tasques
+   * sense marcar anteriors a avui) i, a sota, l'últim dia marcat si es coneix.
+   * Una sola consulta per render i alumne; `—` si falla.
+   */
+  mostraDiesNoInformats(cell, quadern) {
     const { alumne_id } = quadern;
     if (!alumne_id) {
       cell.textContent = '—';
       return;
     }
     cell.textContent = '…';
-    const ultimDia = this.ultimDia;
-    let peticio = this.peticionsDiaMarcats.get(alumne_id);
+    const resumDies = this.resumDies;
+    let peticio = this.peticionsResumDies.get(alumne_id);
     if (!peticio) {
-      peticio = this.agenda.ultimDiaMarcat(alumne_id).then(
-        data => ({ data }),
+      peticio = this.consultaResumDies(alumne_id).then(
+        resum => resum,
         error => {
-          this.logger?.error('Error en consultar l’últim dia marcat', error);
+          this.logger?.error('Error en consultar els dies no informats', error);
           return { error: true };
         },
       ).then(resultat => {
-        ultimDia.set(alumne_id, resultat);
+        resumDies.set(alumne_id, resultat);
         // Una recàrrega posterior substitueix el mapa: no cal reordenar.
-        if (ultimDia === this.ultimDia && this.grups.some(grup => grup.ordre.criteri === 'ultim')) this.aplicaOrdre();
+        if (resumDies === this.resumDies && this.grups.some(grup => grup.ordre.criteri === 'noInformats')) this.aplicaOrdre();
         return resultat;
       });
-      this.peticionsDiaMarcats.set(alumne_id, peticio);
+      this.peticionsResumDies.set(alumne_id, peticio);
     }
     peticio.then(resultat => {
-      cell.textContent = resultat.error
-        ? '—'
-        : resultat.data
-          ? dataCurta(resultat.data)
-          : `Cap dia marcat en els darrers ${this.agenda.limitMesos} mesos`;
+      if (resultat.error) {
+        cell.textContent = '—';
+        return;
+      }
+      const recompte = this.document.createElement('span');
+      recompte.className = 'sbid-powertoys-dashboard__no-informats-recompte';
+      if (resultat.noInformats > 0) recompte.classList.add('sbid-powertoys-dashboard__no-informats-recompte--pendents');
+      recompte.textContent = String(resultat.noInformats);
+      // Un sol fill: a la vista mòbil la cel·la és una graella etiqueta/valor.
+      const bloc = this.document.createElement('div');
+      bloc.append(recompte);
+      if (!resultat.ultimDesconegut) {
+        const ultim = this.document.createElement('span');
+        ultim.className = 'sbid-powertoys-dashboard__ultim-dia';
+        ultim.textContent = resultat.ultim ? `Últim dia marcat: ${dataCurta(resultat.ultim)}` : 'Cap dia marcat';
+        bloc.append(ultim);
+      }
+      cell.replaceChildren(bloc);
     }).catch(error => {
-      this.logger?.error('Error en mostrar l’últim dia marcat', error);
+      this.logger?.error('Error en mostrar els dies no informats', error);
       cell.textContent = '—';
     });
   }

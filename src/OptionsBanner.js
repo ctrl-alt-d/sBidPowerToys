@@ -456,8 +456,31 @@ export class OptionsBanner {
           white-space: nowrap;
         }
 
-        .sbid-powertoys-dashboard__informes:not(:empty) {
+        .sbid-powertoys-dashboard__informes:not(:empty),
+        .sbid-powertoys-dashboard__informes[aria-busy="true"] {
           margin-top: 0.35rem;
+        }
+
+        /* Skeleton dels informes mentre arriba la consulta: xips fantasma. */
+        .sbid-powertoys-dashboard__informes[aria-busy="true"]::before {
+          display: block;
+          width: 10.5rem;
+          max-width: 100%;
+          height: calc(1.125rem + 2px);
+          background-color: #e9ecef;
+          background-image: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.75) 50%, transparent 100%);
+          background-repeat: no-repeat;
+          background-size: 40% 100%;
+          background-position: -70% 0;
+          content: "";
+          -webkit-mask: repeating-linear-gradient(90deg, #000 0 3.3rem, transparent 3.3rem 3.6rem);
+          mask: repeating-linear-gradient(90deg, #000 0 3.3rem, transparent 3.3rem 3.6rem);
+          border-radius: 0.3rem;
+          animation: sbid-powertoys-skeleton 1.2s ease-in-out infinite;
+        }
+
+        @keyframes sbid-powertoys-skeleton {
+          to { background-position: 170% 0; }
         }
 
         /* Informes mensuals: un xip per mes amb color i lletra d'estat. */
@@ -525,8 +548,20 @@ export class OptionsBanner {
           transform: translateX(-50%);
         }
 
+        .sbid-powertoys-dashboard__no-informats-recompte {
+          display: block;
+          font-size: 1.1rem;
+          font-weight: 700;
+        }
+
+        .sbid-powertoys-dashboard__no-informats-recompte--pendents {
+          color: #b02a37;
+        }
+
         .sbid-powertoys-dashboard__ultim-dia {
-          font-weight: 600;
+          display: block;
+          color: #495057;
+          font-size: 0.8rem;
         }
 
         /* Targeta d'hores: progrés, xifres pendents i dades curriculars. */
@@ -1083,6 +1118,10 @@ export class OptionsBanner {
           }
 
           .sbid-powertoys-progress__bar--striped {
+            animation: none;
+          }
+
+          .sbid-powertoys-dashboard__informes[aria-busy="true"]::before {
             animation: none;
           }
 

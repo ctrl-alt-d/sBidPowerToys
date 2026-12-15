@@ -1,3 +1,5 @@
+import { dataAvui } from '../dates.js';
+
 const AGENDA_AJAX_URL = 'https://www.empresaiformacio.org/sBid/modules/Agenda';
 
 /**
@@ -13,6 +15,13 @@ const AGENDA_AJAX_URL = 'https://www.empresaiformacio.org/sBid/modules/Agenda';
  * @property {string} mes Any i mes (YYYYMM).
  * @property {DiaAgenda[]} dies Dies tornats per sBid, ordenats per dia.
  * @property {Object<string, number>} resum Recompte de dies per estat.
+ */
+
+/**
+ * @typedef {Object} ResumDies
+ * @property {string|null} ultim Data ISO de l'últim dia marcat (`info`), o `null` si no s'ha trobat.
+ * @property {boolean} ultimDesconegut Cert si l'últim dia marcat pot ser en un mes omès: `ultim` és `null`.
+ * @property {number} noInformats Dies amb tasques (`tasques`) sense marcar anteriors a avui.
  */
 
 /**
@@ -37,6 +46,47 @@ export class Agenda {
    */
   async ultimDiaMarcat(entity_alumne) {
     return this.recorreMesosEndarrere(entity_alumne, this.mesActual());
+  }
+
+  /**
+   * Dies no informats i últim dia marcat d'un alumne. Un dia no informat és
+   * un dia amb tasques (`tasques`) sense marcar i anterior a avui.
+   *
+   * Recorre fins a `limitMesos` mesos enrere, amb consultes seqüencials,
+   * des del mes de `fins` (o l'actual, si `fins` és posterior o absent) fins
+   * al mes de `des`. Sense `des`, s'atura al primer mes sense cap dia marcat
+   * ni amb tasques. Els `mesosOmesos` (informe mensual realitzat) no es
+   * consulten i compten com a informats.
+   * @param {string} entity_alumne
+   * @param {{ des?: string|null, fins?: string|null, mesosOmesos?: Set<string> }} [opcions]
+   *   Dates ISO (YYYY-MM-DD) i mesos YYYYMM.
+   * @returns {Promise<ResumDies>}
+   */
+  async resumDies(entity_alumne, { des = null, fins = null, mesosOmesos = new Set() } = {}) {
+    const avui = dataAvui();
+    const mesDe = data => /^\d{4}-\d{2}-\d{2}$/.test(data ?? '') ? data.slice(0, 7).replace('-', '') : null;
+    const mesInici = mesDe(des);
+    const mesFi = mesDe(fins);
+    let mesCursor = this.mesActual();
+    if (mesFi && mesFi < mesCursor) mesCursor = mesFi;
+    let ultim = null;
+    let noInformats = 0;
+    let ultimDesconegut = false;
+    let recorreguts = 0;
+    while (entity_alumne && recorreguts < this.limitMesos && (!mesInici || mesCursor >= mesInici)) {
+      if (mesosOmesos.has(mesCursor)) {
+        // Un dia marcat d'un mes anterior a l'omès ja no seria segur que fos l'últim.
+        if (!ultim) ultimDesconegut = true;
+      } else {
+        const { dies } = await this.consultaMes(entity_alumne, mesCursor);
+        if (!ultimDesconegut) ultim ??= this.maximInfo(dies);
+        noInformats += dies.filter(dia => dia.estat === 'tasques' && dia.data < avui).length;
+        if (!mesInici && !dies.some(dia => dia.estat === 'tasques' || dia.estat === 'info')) break;
+      }
+      recorreguts += 1;
+      mesCursor = this.mesAnterior(mesCursor);
+    }
+    return { ultim, ultimDesconegut, noInformats };
   }
 
   /** Recorre mesos enrere fins a trobar un dia `info` o arribar al límit. */

@@ -8,6 +8,7 @@ import { Agenda } from './agenda.js';
 
 const agenda = new Agenda({ document });
 const ultim = await agenda.ultimDiaMarcat('2412239'); // '2026-11-18' | null
+const resum = await agenda.resumDies('2412239', { des: '2026-09-14', fins: '2027-05-28' }); // { ultim, ultimDesconegut, noInformats }
 const mes = await agenda.consultaMes('2412239', '202611'); // { mes, dies, resum }
 ```
 
@@ -57,6 +58,24 @@ que al calendari real de sBid. Els dies que sBid no torna no apareixen a
 mes consultat (p. ex. un31 en un mes de30 dies) es descarten encara que
 vinguin a la resposta.
 
+## Dies no informats
+
+`resumDies(entity_alumne, { des, fins, mesosOmesos })` retorna
+`{ ultim, ultimDesconegut, noInformats }`: l'últim dia `info` trobat (o
+`null`) i quants dies `tasques` hi ha anteriors a avui. Recorre mesos enrere
+amb consultes seqüencials, des del mes de `fins` (o l'actual, si és
+anterior) fins al de `des`, sense passar de `limitMesos` mesos. Sense `des`,
+s'atura al primer mes consultat sense cap dia `info` ni `tasques`. Sense
+entitat, no fa cap petició.
+
+`mesosOmesos` és un `Set` de mesos `YYYYMM` que no es consulten i compten
+com a informats. Si se n'omet algun abans de trobar cap dia `info`,
+`ultimDesconegut` és cert i `ultim` és `null`.
+
+El Dashboard el fa servir per a la columna «Dies no informats»: `des` i
+`fins` són la data més antiga i la més nova dels acords de l'alumne, i
+`mesosOmesos` els mesos amb tots els seus informes periòdics realitzats.
+
 ## Últim dia marcat
 
 `ultimDiaMarcat(entity_alumne)` recorre mesos enrere des del mes actual
@@ -69,8 +88,7 @@ Navegació de mesos: `mesActual()` (mes en curs), `mesAnterior(mes)` i
 desembre). `mesAnterior` i `mesSeguent` validen l'entrada i llancen error
 si el mes no té el format YYYYMM amb mes entre01 i12. El component [AgendaCalendari](../componentsUI/AgendaCalendari.js)
 —la secció «Agenda» de la fitxa del quadern— fa servir `consultaMes`,
-`ultimDiaMarcat` i aquests mètodes per pintar el calendari i navegar; el
-Dashboard mostra l'últim dia marcat a la cel·la «Hores».
+`ultimDiaMarcat` i aquests mètodes per pintar el calendari i navegar.
 
 ## Errors
 

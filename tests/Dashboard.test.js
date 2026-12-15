@@ -119,7 +119,7 @@ describe('Dashboard', () => {
       hores_informades: informades, hores_restants_per_informar: restants,
     });
 
-    it('ofereix l’ordenació a les capçaleres i no per l’últim dia marcat sense agenda', async () => {
+    it('ofereix l’ordenació a les capçaleres i no pels dies no informats sense agenda', async () => {
       datasource.llistaQuaderns.mockResolvedValue([fitxa('1', 'Anna', 'Informàtica')]);
       await component.render(container);
       expect([...container.querySelectorAll('th[data-ordre]')].map(th => th.dataset.ordre)).toEqual(['alumne', 'progres']);
@@ -172,23 +172,24 @@ describe('Dashboard', () => {
       expect(opcions.navegacio.seguent.etiqueta).toBe('Carla');
     });
 
-    it('ordena per l’últim dia marcat quan arriben les dates: cap dia primer i els errors al final', async () => {
-      const dates = { 1: '2026-12-10', 2: null, 3: '2026-11-02', 4: new Error('caducada') };
+    it('ordena pels dies no informats quan arriben els recomptes, amb els errors al final', async () => {
+      const resums = { 1: 4, 2: 0, 3: 12, 4: new Error('caducada') };
       const agenda = {
-        limitMesos: 12,
-        ultimDiaMarcat: jest.fn(id => dates[id] instanceof Error ? Promise.reject(dates[id]) : Promise.resolve(dates[id])),
+        resumDies: jest.fn(id => resums[id] instanceof Error
+          ? Promise.reject(resums[id]) : Promise.resolve({ ultim: null, noInformats: resums[id] })),
       };
       component = new Dashboard({ document, datasource, detallQuadern, agenda });
       datasource.llistaQuaderns.mockResolvedValue([
         ambHores('1', 'Anna', 0, 0), ambHores('2', 'Bernat', 0, 0), ambHores('3', 'Carla', 0, 0), ambHores('4', 'Dídac', 0, 0),
       ]);
       await component.render(container);
-      ordena('ultim');
+      ordena('noInformats');
       expect(noms()).toEqual(['Anna', 'Bernat', 'Carla', 'Dídac']);
       await new Promise(resolve => setTimeout(resolve, 0));
-      expect(noms()).toEqual(['Bernat', 'Carla', 'Anna', 'Dídac']);
-      ordena('ultim');
-      expect(noms()).toEqual(['Anna', 'Carla', 'Bernat', 'Dídac']);
+      expect(noms()).toEqual(['Bernat', 'Anna', 'Carla', 'Dídac']);
+      ordena('noInformats');
+      expect(capcalera('noInformats').textContent).toBe('Dies no informats ↓');
+      expect(noms()).toEqual(['Carla', 'Anna', 'Bernat', 'Dídac']);
     });
   });
 
@@ -457,47 +458,92 @@ describe('Dashboard', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
-  it('mostra l’últim dia marcat en una columna pròpia quan hi ha datasource d’agenda', async () => {
-    const agenda = { ultimDiaMarcat: jest.fn().mockResolvedValue('2026-11-18') };
+  it('mostra els dies no informats i l’últim dia marcat en una columna pròpia quan hi ha datasource d’agenda', async () => {
+    const agenda = { resumDies: jest.fn().mockResolvedValue({ ultim: '2026-11-18', noInformats: 7 }) };
     component = new Dashboard({ document, datasource, detallQuadern, agenda });
     datasource.llistaQuaderns.mockResolvedValue([
-      { ...fitxa('1', 'Anna', 'Informàtica'), alumne_id: '2412239' },
+      {
+        ...fitxa('1', 'Anna', 'Informàtica'), alumne_id: '2412239',
+        acords: [
+          { estat: 'Tancat', dates: 'de 15/09/2025 a 29/05/2026' },
+          { estat: 'En curs', dates: 'de 14/09/2026 a 28/05/2027 Baixa 03/11/2026' },
+        ],
+      },
       fitxa('2', 'Bernat', 'Informàtica'),
     ]);
     await component.render(container);
     expect(container.querySelector('tbody tr').cells[3].textContent).toBe('…');
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(agenda.ultimDiaMarcat).toHaveBeenCalledTimes(1);
-    expect(agenda.ultimDiaMarcat).toHaveBeenCalledWith('2412239');
+    expect(agenda.resumDies).toHaveBeenCalledTimes(1);
+    expect(agenda.resumDies).toHaveBeenCalledWith('2412239', { des: '2025-09-15', fins: '2027-05-28', mesosOmesos: new Set() });
     expect([...container.querySelectorAll('th')].map(el => el.textContent)).toEqual([
-      'Alumne ↑', 'Dates i incidències', 'Progrés ↕', 'Últim dia marcat ↕',
+      'Alumne ↑', 'Dates i incidències', 'Progrés ↕', 'Dies no informats ↕',
     ]);
     const files = container.querySelectorAll('tbody tr');
-    expect(files[0].cells[3].dataset.label).toBe('Últim dia marcat');
-    expect(files[0].cells[3].textContent).toBe('18/11/2026');
+    expect(files[0].cells[3].dataset.label).toBe('Dies no informats');
+    const recompte = files[0].cells[3].querySelector('.sbid-powertoys-dashboard__no-informats-recompte');
+    expect(recompte.textContent).toBe('7');
+    expect(recompte.classList).toContain('sbid-powertoys-dashboard__no-informats-recompte--pendents');
+    expect(files[0].cells[3].querySelector('.sbid-powertoys-dashboard__ultim-dia').textContent)
+      .toBe('Últim dia marcat: 18/11/2026');
+    expect(files[0].cells[3].children).toHaveLength(1);
     expect(files[1].cells[3].textContent).toBe('—');
   });
 
-  it('consulta una sola vegada per alumne i omple totes les files del mateix alumne', async () => {
-    const agenda = { ultimDiaMarcat: jest.fn().mockResolvedValue('2026-12-01') };
+  it('consulta una sola vegada per alumne, amb el període de tots els seus quaderns, i omple totes les files', async () => {
+    const agenda = { resumDies: jest.fn().mockResolvedValue({ ultim: '2026-12-01', noInformats: 0 }) };
     component = new Dashboard({ document, datasource, detallQuadern, agenda });
     datasource.llistaQuaderns.mockResolvedValue([
-      { ...fitxa('1', 'Anna', 'Informàtica'), alumne_id: '2412239' },
-      { ...fitxa('2', 'Anna', 'Administració'), alumne_id: '2412239' },
+      { ...fitxa('1', 'Anna', 'Informàtica'), alumne_id: '2412239', acords: [{ dates: 'de 14/09/2026 a 28/05/2027' }] },
+      { ...fitxa('2', 'Anna', 'Administració'), alumne_id: '2412239', acords: [{ dates: 'de 15/09/2025 a 29/05/2026' }] },
     ]);
     await component.render(container);
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(agenda.ultimDiaMarcat).toHaveBeenCalledTimes(1);
+    expect(agenda.resumDies).toHaveBeenCalledTimes(1);
+    expect(agenda.resumDies).toHaveBeenCalledWith('2412239', { des: '2025-09-15', fins: '2027-05-28', mesosOmesos: new Set() });
     for (const file of container.querySelectorAll('tbody tr')) {
-      expect(file.cells[3].textContent).toBe('01/12/2026');
+      const recompte = file.cells[3].querySelector('.sbid-powertoys-dashboard__no-informats-recompte');
+      expect(recompte.textContent).toBe('0');
+      expect(recompte.classList).not.toContain('sbid-powertoys-dashboard__no-informats-recompte--pendents');
     }
   });
 
-  it('mostra «Cap dia marcat en els darrers 12 mesos» sense data i «—» amb error sense trencar el render', async () => {
+  it('omet de l’agenda els mesos amb tots els informes de l’alumne realitzats', async () => {
+    const informe = (codi_acord, mes, estat = 'realitzat') => ({ codi_acord, mes, estat });
+    const informes = { informesPeriodics: jest.fn().mockResolvedValue([
+      informe('100', '202609'), informe('100', '202610'), informe('200', '202610', 'pendent'),
+      informe('100', '202611', 'desconegut'), informe('999', '202612'), informe('100', null),
+    ]) };
+    const agenda = { resumDies: jest.fn().mockResolvedValue({ ultim: null, ultimDesconegut: true, noInformats: 2 }) };
+    component = new Dashboard({ document, datasource, detallQuadern, agenda, informes });
+    datasource.llistaQuaderns.mockResolvedValue([
+      { ...fitxa('1', 'Anna', 'Informàtica'), alumne_id: '111', acords: [{ document: '100 / FP1' }] },
+      { ...fitxa('2', 'Anna', 'Administració'), alumne_id: '111', acords: [{ document: '200 / FP2' }] },
+    ]);
+    await component.render(container);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(informes.informesPeriodics).toHaveBeenCalledTimes(1);
+    expect(agenda.resumDies.mock.calls).toEqual([['111', { mesosOmesos: new Set(['202609']) }]]);
+    expect(container.querySelector('tbody tr').cells[3].textContent).toBe('2');
+  });
+
+  it('consulta tots els mesos de l’agenda si fallen els informes', async () => {
+    const informes = { informesPeriodics: jest.fn().mockRejectedValue(new Error('caducada')) };
+    const agenda = { resumDies: jest.fn().mockResolvedValue({ ultim: '2026-12-01', noInformats: 5 }) };
+    component = new Dashboard({ document, datasource, detallQuadern, agenda, informes });
+    datasource.llistaQuaderns.mockResolvedValue([
+      { ...fitxa('1', 'Anna', 'Informàtica'), alumne_id: '111', acords: [{ document: '100 / FP1' }] },
+    ]);
+    await component.render(container);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(agenda.resumDies).toHaveBeenCalledWith('111', { mesosOmesos: new Set() });
+    expect(container.querySelector('tbody tr').cells[3].textContent).toBe('5Últim dia marcat: 01/12/2026');
+  });
+
+  it('mostra «Cap dia marcat» sense data i «—» amb error sense trencar el render', async () => {
     const error = new Error('La sessió ha caducat.');
     const agenda = {
-      limitMesos: 12,
-      ultimDiaMarcat: jest.fn().mockResolvedValueOnce(null).mockRejectedValueOnce(error),
+      resumDies: jest.fn().mockResolvedValueOnce({ ultim: null, noInformats: 3 }).mockRejectedValueOnce(error),
     };
     const logger = { error: jest.fn() };
     component = new Dashboard({ document, datasource, detallQuadern, agenda, logger });
@@ -507,9 +553,10 @@ describe('Dashboard', () => {
     ]);
     await component.render(container);
     await new Promise(resolve => setTimeout(resolve, 0));
+    expect(agenda.resumDies).toHaveBeenCalledWith('111', { mesosOmesos: new Set() });
     const files = container.querySelectorAll('tbody tr');
-    expect(files[0].cells[3].textContent).toBe('Cap dia marcat en els darrers 12 mesos');
+    expect(files[0].cells[3].textContent).toBe('3Cap dia marcat');
     expect(files[1].cells[3].textContent).toBe('—');
-    expect(logger.error).toHaveBeenCalledWith('Error en consultar l’últim dia marcat', error);
+    expect(logger.error).toHaveBeenCalledWith('Error en consultar els dies no informats', error);
   });
 });

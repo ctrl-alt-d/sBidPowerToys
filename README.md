@@ -51,18 +51,23 @@ En obrir sBidPowerToys es carrega directament el «Dashboard». La barra de
 progrés mostra quants quaderns s’han carregat respecte del total. «Veure
 acords» queda disponible com a acció secundària de la capçalera.
 Mostra una taula per estudi i estat amb les columnes **Alumne**, **Dates i
-incidències**, **Progrés** i **Últim dia marcat**. Les taules de l’estat
+incidències**, **Progrés** i **Dies no informats**. Les taules de l’estat
 «Pendent» van primer, la resta d’estats al mig i «Qualificat» al final. La
 capçalera de cada taula indica l’estudi i l’estat. Clicar el nom obre la fitxa
 del quadern; «Torna a la llista de quaderns» recupera la llista i la posició
 sense recarregar-la.
 
 Cada taula s’ordena pel seu compte clicant les capçaleres «Alumne», «Progrés»
-(percentatge d’hores informades) o «Últim dia marcat»; tornar a clicar la
+(percentatge d’hores informades) o «Dies no informats»; tornar a clicar la
 capçalera activa n’inverteix el sentit. Els quaderns sense la dada queden
-sempre al final, i un alumne sense cap dia marcat es considera el més
-endarrerit. L’ordre de cada taula es conserva en actualitzar, i la navegació
+sempre al final. L’ordre de cada taula es conserva en actualitzar, i la navegació
 anterior/següent de la fitxa segueix l’ordre visible.
+
+«Dies no informats» compta els dies de l’agenda anteriors a avui que tenen
+tasques i no estan marcats, dins del període dels acords de l’alumne (màxim
+12 mesos enrere), i mostra a sota l’últim dia marcat. Els mesos amb
+l’informe mensual realitzat es donen per informats i no es consulten; si
+l’últim dia marcat pot ser en un d’aquests mesos, no es mostra.
 
 «Dates i incidències» mostra tots els acords del quadern, estiguin en curs
 o no: les dates i incidències de cadascun (amb l’estat si no és «En curs»)
