@@ -1,9 +1,20 @@
-/** Mostra la fitxa d'un quadern i els acords de tots els cursos disponibles. */
+import { BlocHores } from './BlocHores.js';
+
+/** Camps de la capçalera de sBid que la fitxa ja mostra en un lloc propi. */
+const CAMPS_DESTACATS = new Set([
+  'Alumne/a', 'Estudi', 'Estat Quadern', "Hores curriculars de l'estada a l'empresa", 'Exempció',
+]);
+
+/**
+ * Mostra la fitxa d'un quadern: capçalera amb l'alumne, hores i acords al
+ * costat de l'agenda, i la resta de dades de sBid al final.
+ */
 export class DetallQuadern {
-  constructor({ document, datasource, agendaCalendari = null, logger } = {}) {
+  constructor({ document, datasource, agendaCalendari = null, blocHores, logger } = {}) {
     this.document = document;
     this.datasource = datasource;
     this.agendaCalendari = agendaCalendari;
+    this.blocHores = blocHores ?? new BlocHores({ document });
     this.logger = logger;
     this.root = null;
     this.consulta = 0;
@@ -20,18 +31,34 @@ export class DetallQuadern {
     this.root.className = 'sbid-powertoys-quadern';
     this.root.setAttribute('aria-label', 'Detall del quadern');
     this.root.innerHTML = `
-      <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary" type="button" data-action="torna">← Torna a la llista d’acords</button>
-      <div class="sbid-powertoys-quadern__navegacio" hidden>
-        <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary" type="button" data-action="anterior" hidden></button>
-        <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary" type="button" data-action="seguent" hidden></button>
+      <div class="sbid-powertoys-quadern__barra">
+        <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary" type="button" data-action="torna">← Torna a la llista d’acords</button>
+        <div class="sbid-powertoys-quadern__navegacio" hidden>
+          <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary" type="button" data-action="anterior" hidden></button>
+          <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary" type="button" data-action="seguent" hidden></button>
+        </div>
       </div>
-      <h3></h3>
+      <header class="sbid-powertoys-quadern__capcalera">
+        <h3></h3>
+        <p class="sbid-powertoys-quadern__meta">
+          <span class="sbid-powertoys-quadern__estat" hidden></span>
+          <span class="sbid-powertoys-quadern__estudi"></span>
+          <span class="sbid-powertoys-quadern__ref"></span>
+        </p>
+      </header>
       <p class="sbid-powertoys-status" role="status" aria-live="polite"></p>
       <p class="sbid-powertoys-quadern__error sbid-powertoys-error" role="alert"></p>
       <button class="sbid-powertoys-button sbid-powertoys-button--primary" type="button" data-action="reintenta" hidden disabled>Torna-ho a intentar</button>
       <div class="sbid-powertoys-quadern__contingut" aria-busy="true"></div>
     `;
-    this.root.querySelector('h3').textContent = `Quadern ${acord.quadern_id}${acord.codi ? ` · Acord ${acord.codi}` : ''}`;
+    const referencia = `Quadern ${acord.quadern_id}${acord.codi ? ` · Acord ${acord.codi}` : ''}`;
+    this.root.querySelector('.sbid-powertoys-quadern__ref').textContent = referencia;
+    // El nom es coneix abans de la consulta si es ve del Dashboard o de la llista d'acords.
+    this.mostraCapcalera({
+      'Alumne/a': acord.dades?.['Alumne/a'] ?? acord.alumne,
+      Estudi: acord.dades?.Estudi ?? acord.estudi,
+      'Estat Quadern': acord.dades?.['Estat Quadern'],
+    });
     this.status = this.root.querySelector('[role="status"]');
     this.error = this.root.querySelector('[role="alert"]');
     this.content = this.root.querySelector('.sbid-powertoys-quadern__contingut');
@@ -98,18 +125,41 @@ export class DetallQuadern {
     }
   }
 
+  /** Nom de l'alumne com a títol, amb l'estat i l'estudi a sota. */
+  mostraCapcalera(dades) {
+    const text = valor => String(valor ?? '').trim();
+    this.root.querySelector('h3').textContent = text(dades['Alumne/a']) || `Quadern ${this.acord.quadern_id}`;
+    this.root.querySelector('.sbid-powertoys-quadern__estudi').textContent = text(dades.Estudi);
+    const estat = this.root.querySelector('.sbid-powertoys-quadern__estat');
+    estat.textContent = text(dades['Estat Quadern']);
+    estat.hidden = !estat.textContent;
+    estat.classList.toggle('sbid-powertoys-quadern__estat--pendent', estat.textContent === 'Pendent');
+    estat.classList.toggle('sbid-powertoys-quadern__estat--qualificat', estat.textContent === 'Qualificat');
+  }
+
   /** Tots els valors de sBid es representen com a text. */
   mostraQuadern(quadern) {
-    this.mostraCamps('Dades del quadern', quadern.dades);
-    this.mostraProgres(quadern);
-    const heading = this.document.createElement('h4');
-    heading.className = 'sbid-powertoys-quadern__heading';
-    heading.textContent = 'Acords del quadern';
-    this.content.append(heading);
+    this.mostraCapcalera(quadern.dades);
+    const cos = this.document.createElement('div');
+    cos.className = 'sbid-powertoys-quadern__cos';
+    const principal = this.document.createElement('div');
+    principal.className = 'sbid-powertoys-quadern__principal';
+    cos.append(principal);
+    this.content.append(cos);
+
+    const hores = this.document.createElement('section');
+    hores.className = 'sbid-powertoys-quadern__progres';
+    hores.append(this.titol('Hores'), this.blocHores.render(quadern, { ambValidades: true }));
+    principal.append(hores);
+
+    const acords = this.document.createElement('section');
+    acords.className = 'sbid-powertoys-quadern__acords';
+    acords.append(this.titol('Acords del quadern'));
+    principal.append(acords);
     if (!quadern.acords.length) {
       const empty = this.document.createElement('p');
       empty.textContent = 'Aquest quadern no conté cap acord.';
-      this.content.append(empty);
+      acords.append(empty);
     } else {
       const region = this.document.createElement('div');
       region.className = 'sbid-powertoys-quadern__taula sbid-powertoys-table-region';
@@ -140,96 +190,48 @@ export class DetallQuadern {
         if (estat === 'Anul·lat') row.classList.add('sbid-powertoys-quadern__acord--anullat');
         for (const [field] of columns) {
           if (field === 'dades_reals' || field === 'dades_estimades') {
-            row.insertCell().textContent = Number.isFinite(acord[field])
-              ? `${new Intl.NumberFormat('ca', { maximumFractionDigits: 2 }).format(acord[field])} h` : '—';
+            row.insertCell().textContent = this.blocHores.formatHores(acord[field]);
             continue;
           }
           row.insertCell().textContent = (field === 'accions' ? acord.accions.join(' · ') : acord[field]) || '—';
         }
       }
       region.append(table);
-      this.content.append(region);
+      acords.append(region);
     }
+
     if (this.agendaCalendari && quadern.alumne_id) {
-      const contingut = this.document.createElement('div');
-      this.content.append(contingut);
-      this.agendaCalendari.render(contingut, {
+      const lateral = this.document.createElement('div');
+      lateral.className = 'sbid-powertoys-quadern__lateral';
+      cos.append(lateral);
+      this.agendaCalendari.render(lateral, {
         alumne_id: quadern.alumne_id,
         nom: quadern.dades['Alumne/a'],
       });
     }
+
+    this.mostraCamps('Altres dades del quadern', Object.fromEntries(
+      Object.entries(quadern.dades).filter(([etiqueta]) => !CAMPS_DESTACATS.has(etiqueta)),
+    ));
     this.mostraCamps('Qualificació', quadern.qualificacio);
     for (const [field, label] of [['resolucions', 'Resolucions'], ['reconeixements', 'Reconeixements']]) {
       if (!quadern[field]) continue;
-      const title = this.document.createElement('h4');
-      title.className = 'sbid-powertoys-quadern__heading';
-      title.textContent = label;
       const text = this.document.createElement('p');
       text.className = 'sbid-powertoys-quadern__text';
       text.textContent = quadern[field];
-      this.content.append(title, text);
+      this.content.append(this.titol(label), text);
     }
   }
 
-  formatHores(hores) {
-    return Number.isFinite(hores)
-      ? `${new Intl.NumberFormat('ca', { maximumFractionDigits: 2 }).format(hores)} h` : '—';
-  }
-
-  /** El total es calcula amb els comptadors, sense deduir-lo de l'exempció. */
-  totalHores(quadern) {
-    const { hores_informades: informades, hores_restants_per_informar: restants } = quadern;
-    if (!Number.isFinite(informades) || !Number.isFinite(restants)) return null;
-    const total = informades + restants;
-    return Number.isFinite(total) ? total : null;
-  }
-
-  /** Mostra les hores informades i el progrés sobre el total a realitzar. */
-  mostraProgres(quadern) {
-    const section = this.document.createElement('section');
-    section.className = 'sbid-powertoys-quadern__progres';
+  titol(text) {
     const heading = this.document.createElement('h4');
     heading.className = 'sbid-powertoys-quadern__heading';
-    heading.textContent = 'Hores informades';
-    const { hores_informades: completades, hores_restants_per_informar: restants } = quadern;
-    const format = new Intl.NumberFormat('ca', { maximumFractionDigits: 2 });
-    for (const [hores, etiqueta] of [[completades, 'informades'], [restants, 'pendents d’informar']]) {
-      const resum = this.document.createElement('span');
-      resum.className = 'sbid-powertoys-quadern__hores';
-      resum.textContent = `${this.formatHores(hores)} ${etiqueta}`;
-      section.append(resum);
-    }
-    if (Number.isFinite(completades) && Number.isFinite(restants)
-      && completades >= 0 && restants >= 0) {
-      const total = this.totalHores(quadern);
-      if (Number.isFinite(total) && total > 0) {
-        const progress = this.document.createElement('div');
-        progress.className = 'sbid-powertoys-progress';
-        progress.setAttribute('role', 'progressbar');
-        progress.setAttribute('aria-valuemin', '0');
-        progress.setAttribute('aria-valuemax', String(total));
-        progress.setAttribute('aria-valuenow', String(completades));
-        progress.setAttribute('aria-label', `Hores informades · ${quadern.dades['Alumne/a']} · Quadern ${quadern.quadern_id}`);
-        progress.setAttribute('aria-valuetext', `${format.format(completades)} de ${format.format(total)} h informades; ${format.format(restants)} h pendents`);
-        const bar = this.document.createElement('div');
-        bar.className = 'sbid-powertoys-progress__bar';
-        bar.style.width = `${100 * completades / total}%`;
-        const percentatge = this.document.createElement('small');
-        percentatge.className = 'sbid-powertoys-quadern__hores';
-        percentatge.textContent = `${format.format(100 * completades / total)}%`;
-        progress.append(bar);
-        section.append(progress, percentatge);
-      }
-    }
-    section.prepend(heading);
-    this.content.append(section);
+    heading.textContent = text;
+    return heading;
   }
 
   mostraCamps(titol, camps) {
     if (!Object.keys(camps).length) return;
-    const heading = this.document.createElement('h4');
-    heading.className = 'sbid-powertoys-quadern__heading';
-    heading.textContent = titol;
     const list = this.document.createElement('dl');
     list.className = 'sbid-powertoys-quadern__fields';
     for (const [label, value] of Object.entries(camps)) {
@@ -244,6 +246,6 @@ export class DetallQuadern {
       group.append(term, description);
       list.append(group);
     }
-    this.content.append(heading, list);
+    this.content.append(this.titol(titol), list);
   }
 }

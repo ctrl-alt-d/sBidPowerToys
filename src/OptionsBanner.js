@@ -260,8 +260,7 @@ export class OptionsBanner {
         }
 
         .sbid-powertoys-dashboard > h3,
-        .sbid-powertoys-acords > h3,
-        .sbid-powertoys-quadern > h3 {
+        .sbid-powertoys-acords > h3 {
           margin: 0 0 0.5rem;
           font-size: 1.5rem;
         }
@@ -391,37 +390,323 @@ export class OptionsBanner {
           background: #eef5ff;
         }
 
-        .sbid-powertoys-dashboard__hours-list {
+        /* Capçalera clicable per ordenar una taula. */
+        .sbid-powertoys-table__ordena {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.3rem;
+          margin: 0;
+          padding: 0;
+          border: 0;
+          background: transparent;
+          color: inherit;
+          cursor: pointer;
+          font: inherit;
+          font-weight: 700;
+          text-align: left;
+          text-transform: none;
+        }
+
+        .sbid-powertoys-table__ordena:hover {
+          color: #0d6efd;
+        }
+
+        .sbid-powertoys-table__ordena:focus-visible {
+          outline: 3px solid rgba(13, 110, 253, 0.4);
+          outline-offset: 2px;
+        }
+
+        .sbid-powertoys-table th[aria-sort] .sbid-powertoys-table__ordena {
+          color: #0d6efd;
+        }
+
+        /* Amplades fixes perquè les taules de tots els grups quedin alineades. */
+        .sbid-powertoys-dashboard__taula .sbid-powertoys-table {
+          table-layout: fixed;
+        }
+
+        .sbid-powertoys-dashboard__taula th:nth-child(1) { width: 20%; }
+        .sbid-powertoys-dashboard__taula th:nth-child(2) { width: 30%; }
+        .sbid-powertoys-dashboard__taula th:nth-child(4) { width: 14%; }
+
+        /* Un bloc per acord: dates, estat (si no és en curs) i els seus informes. */
+        .sbid-powertoys-dashboard__acord + .sbid-powertoys-dashboard__acord {
+          margin-top: 0.6rem;
+          padding-top: 0.6rem;
+          border-top: 1px dashed #dee2e6;
+        }
+
+        .sbid-powertoys-dashboard__dates {
+          color: #6c757d;
+          font-size: 0.875rem;
+        }
+
+        .sbid-powertoys-dashboard__acord--en-curs .sbid-powertoys-dashboard__dates {
+          color: #212529;
+          font-weight: 600;
+        }
+
+        .sbid-powertoys-dashboard__estat-acord {
+          padding: 0.05rem 0.45rem;
+          border-radius: 999px;
+          background: #e9ecef;
+          color: #495057;
+          font-size: 0.75rem;
+          font-weight: 600;
+          white-space: nowrap;
+        }
+
+        .sbid-powertoys-dashboard__informes:not(:empty) {
+          margin-top: 0.35rem;
+        }
+
+        /* Informes mensuals: un xip per mes amb color i lletra d'estat. */
+        .sbid-powertoys-informes {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.3rem;
+          margin: 0;
+          padding: 0;
+          list-style: none;
+        }
+
+        .sbid-powertoys-informes__informe {
+          display: inline-flex;
+          overflow: hidden;
+          border: 1px solid #adb5bd;
+          border-radius: 0.3rem;
+          background: #fff;
+          color: #212529;
+          cursor: default;
+          font-size: 0.75rem;
+          font-weight: 600;
+          line-height: 1.5;
+          white-space: nowrap;
+        }
+
+        .sbid-powertoys-informes__informe:focus-visible {
+          outline: 3px solid rgba(13, 110, 253, 0.4);
+          outline-offset: 1px;
+        }
+
+        .sbid-powertoys-informes__mes {
+          padding: 0 0.3rem;
+        }
+
+        .sbid-powertoys-informes__lletra {
+          min-width: 1.3rem;
+          padding: 0 0.3rem;
+          background: #adb5bd;
+          color: #212529;
+          font-weight: 700;
+          text-align: center;
+        }
+
+        .sbid-powertoys-informes__informe--realitzat { border-color: #198754; }
+        .sbid-powertoys-informes__informe--realitzat .sbid-powertoys-informes__lletra { background: #198754; color: #fff; }
+        .sbid-powertoys-informes__informe--desconegut { border-color: #ffc107; }
+        .sbid-powertoys-informes__informe--desconegut .sbid-powertoys-informes__lletra { background: #ffc107; }
+        .sbid-powertoys-informes__informe--endarrerit { border-color: #dc3545; }
+        .sbid-powertoys-informes__informe--endarrerit .sbid-powertoys-informes__lletra { background: #dc3545; color: #fff; }
+        .sbid-powertoys-informes__informe--pendent { border-style: dashed; color: #495057; }
+        .sbid-powertoys-informes__informe--pendent .sbid-powertoys-informes__lletra { background: #e9ecef; }
+
+        .sbid-powertoys-informes__popup {
+          position: fixed;
+          z-index: 1;
+          max-width: 18rem;
+          padding: 0.35rem 0.6rem;
+          border-radius: 0.375rem;
+          background: #212529;
+          color: #fff;
+          font-size: 0.8rem;
+          font-weight: 400;
+          pointer-events: none;
+          transform: translateX(-50%);
+        }
+
+        .sbid-powertoys-dashboard__ultim-dia {
+          font-weight: 600;
+        }
+
+        /* Targeta d'hores: progrés, xifres pendents i dades curriculars. */
+        .sbid-powertoys-hores {
           display: grid;
-          grid-template-columns: minmax(8rem, 7fr) minmax(5rem, 5fr);
-          gap: 0.25rem 0.5rem;
+          gap: 0.5rem;
+          min-width: 0;
+        }
+
+        .sbid-powertoys-hores__cap {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          gap: 0.35rem;
           margin: 0;
         }
 
-        .sbid-powertoys-dashboard__hours-list dt {
+        .sbid-powertoys-hores__informades {
+          font-size: 1.25rem;
+          line-height: 1.1;
+        }
+
+        .sbid-powertoys-hores__total {
+          color: #495057;
+          font-size: 0.875rem;
+        }
+
+        .sbid-powertoys-hores__percentatge {
+          margin-left: auto;
+          color: #495057;
+          font-size: 0.875rem;
+          font-weight: 600;
+        }
+
+        .sbid-powertoys-hores .sbid-powertoys-progress {
+          height: 0.5rem;
+        }
+
+        .sbid-powertoys-hores__xifres {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+          gap: 0.5rem;
+          margin: 0;
+        }
+
+        .sbid-powertoys-hores__xifra {
+          padding: 0.4rem 0.6rem;
+          border: 1px solid #dee2e6;
+          border-radius: 0.375rem;
+          background: #fff;
+        }
+
+        .sbid-powertoys-hores__xifra--alerta {
+          border-color: #ffc107;
+          background: #fff8e1;
+        }
+
+        .sbid-powertoys-hores__xifra dt,
+        .sbid-powertoys-hores__detall dt {
+          color: #495057;
+          font-size: 0.75rem;
           font-weight: 400;
         }
 
-        .sbid-powertoys-dashboard__hours-list dd {
+        .sbid-powertoys-hores__xifra dd {
           margin: 0;
+          font-size: 1.05rem;
+          font-weight: 700;
+          line-height: 1.2;
+        }
+
+        .sbid-powertoys-hores__detall {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.15rem 1rem;
+          margin: 0;
+        }
+
+        .sbid-powertoys-hores__detall div {
+          display: flex;
+          align-items: baseline;
+          gap: 0.3rem;
+        }
+
+        .sbid-powertoys-hores__detall dd {
+          margin: 0;
+          font-size: 0.8rem;
+          font-weight: 600;
+        }
+
+        .sbid-powertoys-quadern__barra {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.75rem;
+        }
+
+        .sbid-powertoys-quadern__capcalera {
+          margin: 1.25rem 0 0;
+          padding-bottom: 1rem;
+          border-bottom: 1px solid #dee2e6;
+        }
+
+        .sbid-powertoys-quadern .sbid-powertoys-quadern__capcalera h3 {
+          margin: 0 0 0.4rem;
+          font-size: 1.75rem;
           font-weight: 700;
         }
 
-        .sbid-powertoys-dashboard__hores,
-        .sbid-powertoys-quadern__hores {
-          display: block;
-          margin-top: 0.25rem;
+        .sbid-powertoys-quadern__meta {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 0.35rem 0.75rem;
+          margin: 0;
+          color: #495057;
         }
 
-        .sbid-powertoys-quadern > h3,
+        .sbid-powertoys-quadern__ref {
+          color: #6c757d;
+          font-size: 0.875rem;
+        }
+
+        .sbid-powertoys-quadern__estat {
+          padding: 0.15rem 0.65rem;
+          border-radius: 999px;
+          background: #cfe2ff;
+          color: #052c65;
+          font-size: 0.875rem;
+          font-weight: 700;
+        }
+
+        .sbid-powertoys-quadern__estat--pendent {
+          background: #fff3cd;
+          color: #664d03;
+        }
+
+        .sbid-powertoys-quadern__estat--qualificat {
+          background: #d1e7dd;
+          color: #0a3622;
+        }
+
         .sbid-powertoys-quadern__contingut h4 {
-          margin-top: 1.5rem;
+          margin: 1.5rem 0 0.75rem;
+          font-size: 1.1rem;
+        }
+
+        /* Hores i acords a l'esquerra, agenda a la dreta. */
+        .sbid-powertoys-quadern__cos {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) 23rem;
+          gap: 0 2.5rem;
+          align-items: start;
+        }
+
+        .sbid-powertoys-quadern__progres .sbid-powertoys-hores {
+          max-width: 40rem;
+          padding: 1rem;
+          border: 1px solid #dee2e6;
+          border-radius: 0.5rem;
+          background: #f8f9fa;
+        }
+
+        .sbid-powertoys-quadern__progres .sbid-powertoys-hores__informades {
+          font-size: 1.75rem;
+        }
+
+        .sbid-powertoys-quadern__progres .sbid-powertoys-progress {
+          height: 0.75rem;
+        }
+
+        .sbid-powertoys-quadern__lateral .sbid-powertoys-agenda {
+          margin-top: 0;
         }
 
         .sbid-powertoys-quadern__fields {
           display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 1rem;
+          grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+          gap: 0.75rem 2rem;
           margin: 0;
         }
 
@@ -433,18 +718,16 @@ export class OptionsBanner {
         .sbid-powertoys-quadern__field-value {
           margin: 0;
           overflow-wrap: anywhere;
-          border: 1px solid #dee2e6;
-          padding: 0.75rem 1rem;
         }
 
         .sbid-powertoys-quadern__field-label {
-          border-radius: 0.375rem 0.375rem 0 0;
-          background: #f8f9fa;
+          color: #495057;
+          font-size: 0.8rem;
+          font-weight: 400;
         }
 
         .sbid-powertoys-quadern__field-value {
-          border-top: 0;
-          border-radius: 0 0 0.375rem 0.375rem;
+          font-weight: 600;
         }
 
         .sbid-powertoys-quadern__text {
@@ -454,12 +737,18 @@ export class OptionsBanner {
         .sbid-powertoys-quadern__navegacio {
           display: flex;
           flex-wrap: wrap;
-          gap: 12px;
-          margin-top: 12px;
+          gap: 0.75rem;
         }
 
         .sbid-powertoys-quadern__taula {
           max-height: 55vh;
+        }
+
+        /* El curs i l'estat són curts: no s'han de partir en dues línies. */
+        .sbid-powertoys-quadern__taula td:nth-child(1),
+        .sbid-powertoys-quadern__taula td:nth-child(4) {
+          overflow-wrap: normal;
+          white-space: nowrap;
         }
 
         .sbid-powertoys-quadern__acord--en-curs td {
@@ -668,16 +957,35 @@ export class OptionsBanner {
             width: 100%;
           }
 
+          .sbid-powertoys-dashboard__taula .sbid-powertoys-table {
+            table-layout: auto;
+          }
+
+          /* La capçalera es converteix en la fila de botons d'ordenació. */
           .sbid-powertoys-dashboard__taula thead {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            padding: 0;
-            margin: -1px;
-            overflow: hidden;
-            clip: rect(0, 0, 0, 0);
-            white-space: nowrap;
+            display: block;
+            padding: 0.75rem 0.75rem 0;
+          }
+
+          .sbid-powertoys-dashboard__taula thead tr {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.25rem 1rem;
+            overflow: visible;
             border: 0;
+            background: transparent;
+          }
+
+          .sbid-powertoys-dashboard__taula thead th {
+            display: none;
+            width: auto;
+            padding: 0;
+            border: 0;
+            background: transparent;
+          }
+
+          .sbid-powertoys-dashboard__taula thead th[data-ordre] {
+            display: block;
           }
 
           .sbid-powertoys-dashboard__taula table,
@@ -743,10 +1051,6 @@ export class OptionsBanner {
             padding: 1rem 0.75rem;
           }
 
-          .sbid-powertoys-quadern__fields {
-            grid-template-columns: 1fr;
-          }
-
           .sbid-powertoys-agenda__calendari {
             border-spacing: 2px;
           }
@@ -763,9 +1067,13 @@ export class OptionsBanner {
           }
         }
 
-        @media (min-width: 768px) and (max-width: 1199.98px) {
-          .sbid-powertoys-quadern__fields {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+        @media (max-width: 1099.98px) {
+          .sbid-powertoys-quadern__cos {
+            grid-template-columns: minmax(0, 1fr);
+          }
+
+          .sbid-powertoys-quadern__lateral .sbid-powertoys-agenda {
+            margin-top: 1.5rem;
           }
         }
 

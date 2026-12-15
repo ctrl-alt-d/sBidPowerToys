@@ -1,18 +1,37 @@
 import { dataCurta } from '../dates.js';
+import { BlocHores } from './BlocHores.js';
+import { InformesMensuals } from './InformesMensuals.js';
 
-/** Mostra els quaderns agrupats per estat i estudi, ordenats pel nom de l'alumne. */
+/** Columnes de cada taula: clau d'ordenació (null si no s'hi pot ordenar) i etiqueta. */
+const COLUMNES = [
+  ['alumne', 'Alumne'],
+  [null, 'Dates i incidències'],
+  ['progres', 'Progrés'],
+  ['ultim', 'Últim dia marcat'],
+];
+
+/**
+ * Mostra els quaderns agrupats per estat i estudi. Cada taula s'ordena pel
+ * seu compte en clicar les capçaleres d'Alumne, Progrés o Últim dia marcat.
+ */
 export class Dashboard {
-  constructor({ document, datasource, detallQuadern, agenda = null, logger } = {}) {
+  constructor({ document, datasource, detallQuadern, agenda = null, informes = null, blocHores, informesMensuals, logger } = {}) {
     this.document = document;
     this.datasource = datasource;
     this.detallQuadern = detallQuadern;
     this.agenda = agenda;
+    this.informes = informes;
+    this.blocHores = blocHores ?? new BlocHores({ document });
+    this.informesMensuals = informesMensuals ?? new InformesMensuals({ document });
     this.logger = logger;
+    this.ordreTaules = new Map();
+    this.grups = [];
+    this.botoDe = new Map();
+    this.ultimDia = new Map();
     this.root = null;
     this.container = null;
     this.carregant = false;
     this.ordre = [];
-    this.botons = [];
     this.scrollLlista = 0;
     this.peticionsDiaMarcats = new Map();
   }
@@ -109,8 +128,11 @@ export class Dashboard {
   /** Conserva cada quadern i insereix les dades de sBid només com a text. */
   mostraQuaderns(quaderns) {
     this.ordre = [];
-    this.botons = [];
+    this.grups = [];
+    this.botoDe = new Map();
+    this.ultimDia = new Map();
     this.peticionsDiaMarcats = new Map();
+    this.peticioInformes = null;
     const estudis = new Map();
     const ordre = new Intl.Collator('ca', { sensitivity: 'base', numeric: true });
     for (const quadern of quaderns) {
@@ -121,6 +143,7 @@ export class Dashboard {
       if (!estats.has(estat)) estats.set(estat, []);
       estats.get(estat).push(quadern);
     }
+    const columnes = COLUMNES.filter(([clau]) => clau !== 'ultim' || this.agenda);
     const prioritat = estat => estat === 'Pendent' ? 0 : estat === 'Qualificat' ? 2 : 1;
     for (const [estudi, estats] of [...estudis].sort(([a], [b]) => ordre.compare(a, b))) {
       const studySection = this.document.createElement('section');
@@ -144,19 +167,32 @@ export class Dashboard {
         const table = this.document.createElement('table');
         table.className = 'sbid-powertoys-table';
         table.setAttribute('aria-label', `Quaderns de ${estudi} · ${estat}`);
+        const clauTaula = `${estudi}\n${estat}`;
+        if (!this.ordreTaules.has(clauTaula)) this.ordreTaules.set(clauTaula, { criteri: 'alumne', descendent: false });
+        const taula = { body: null, files: [], capcaleres: [], ordre: this.ordreTaules.get(clauTaula) };
         const header = table.createTHead().insertRow();
-        for (const label of ['Alumne', 'Dates i incidències', 'Hores', 'Hores informades']) {
+        for (const [clau, label] of columnes) {
           const th = this.document.createElement('th');
           th.scope = 'col';
-          th.textContent = label;
+          if (clau) {
+            th.dataset.ordre = clau;
+            const boto = this.document.createElement('button');
+            boto.type = 'button';
+            boto.className = 'sbid-powertoys-table__ordena';
+            boto.dataset.etiqueta = label;
+            boto.addEventListener('click', () => this.ordenaPer(taula, clau));
+            th.append(boto);
+            taula.capcaleres.push(th);
+          } else {
+            th.textContent = label;
+          }
           header.append(th);
         }
         const body = table.createTBody();
-        grup.sort((a, b) => ordre.compare(a.dades['Alumne/a'], b.dades['Alumne/a'])
-          || ordre.compare(a.quadern_id, b.quadern_id));
+        taula.body = body;
+        const { files } = taula;
         for (const quadern of grup) {
-          const index = this.ordre.push(quadern) - 1;
-          const row = body.insertRow();
+          const row = this.document.createElement('tr');
           const button = this.document.createElement('button');
           button.type = 'button';
           button.className = 'sbid-powertoys-dashboard__alumne sbid-powertoys-button sbid-powertoys-button--link';
@@ -164,113 +200,210 @@ export class Dashboard {
           button.setAttribute('aria-label', `${button.textContent}: veure el quadern ${quadern.quadern_id}`);
           button.addEventListener('click', () => {
             this.scrollLlista = this.container.scrollTop;
-            this.obreQuadern(index);
+            this.obreQuadern(quadern);
           });
-          this.botons.push(button);
+          this.botoDe.set(quadern, button);
           const alumne = row.insertCell();
           alumne.dataset.label = 'Alumne';
           alumne.append(button);
+          const targetaHores = this.blocHores.render(quadern);
           const dates = row.insertCell();
           dates.dataset.label = 'Dates i incidències';
-          this.mostraDatesIncidencies(dates, quadern);
+          this.mostraDatesIncidencies(dates, quadern, targetaHores);
           const hores = row.insertCell();
-          hores.dataset.label = 'Hores';
-          this.mostraHores(hores, quadern);
-          const horesInformades = row.insertCell();
-          horesInformades.dataset.label = 'Hores informades';
-          this.mostraProgres(horesInformades, quadern);
+          hores.dataset.label = 'Progrés';
+          hores.append(targetaHores);
+          if (this.agenda) {
+            const ultim = row.insertCell();
+            ultim.dataset.label = 'Últim dia marcat';
+            ultim.className = 'sbid-powertoys-dashboard__ultim-dia';
+            this.mostraUltimDiaMarcat(ultim, quadern);
+          }
+          files.push({ quadern, row });
         }
+        this.grups.push(taula);
+        this.pintaCapcaleres(taula);
         region.append(table);
         section.append(heading, region);
         studySection.append(section);
       }
       this.results.append(studySection);
     }
+    this.aplicaOrdre();
+  }
+
+  /**
+   * Noms dels alumnes dels quaderns carregats, tal com els mostra sBid, sense
+   * repeticions i en ordre alfabètic. Buit si el Dashboard encara no ha carregat.
+   */
+  nomsAlumnes() {
+    const noms = new Set(this.ordre.map(quadern => String(quadern.dades['Alumne/a'] ?? '').trim()).filter(Boolean));
+    return [...noms].sort(new Intl.Collator('ca', { sensitivity: 'base' }).compare);
+  }
+
+  /** Canvia el criteri d'una taula; repetir-lo inverteix el sentit. */
+  ordenaPer(taula, criteri) {
+    const { ordre } = taula;
+    if (criteri === ordre.criteri) {
+      ordre.descendent = !ordre.descendent;
+    } else {
+      ordre.criteri = criteri;
+      ordre.descendent = false;
+    }
+    this.pintaCapcaleres(taula);
+    this.aplicaOrdre();
+  }
+
+  pintaCapcaleres({ capcaleres, ordre }) {
+    for (const th of capcaleres) {
+      const boto = th.querySelector('button');
+      const actiu = th.dataset.ordre === ordre.criteri;
+      if (actiu) th.setAttribute('aria-sort', ordre.descendent ? 'descending' : 'ascending');
+      else th.removeAttribute('aria-sort');
+      boto.textContent = `${boto.dataset.etiqueta} ${actiu ? (ordre.descendent ? '↓' : '↑') : '↕'}`;
+      boto.title = actiu ? 'Inverteix l’ordre' : `Ordena per ${boto.dataset.etiqueta.toLowerCase()}`;
+    }
+  }
+
+  /**
+   * Valor d'ordenació d'un quadern; null vol dir «sense dada» i va sempre al
+   * final. Un alumne sense cap dia marcat és el més endarrerit (cadena buida).
+   */
+  valorOrdre(quadern, criteri) {
+    if (criteri === 'progres') return this.blocHores.progres(quadern);
+    if (criteri === 'ultim') {
+      const resultat = this.ultimDia.get(quadern.alumne_id);
+      return !resultat || resultat.error ? null : resultat.data ?? '';
+    }
+    return null;
+  }
+
+  /** Reordena les files de cada taula i la seqüència de navegació entre alumnes. */
+  aplicaOrdre() {
+    const collator = new Intl.Collator('ca', { sensitivity: 'base', numeric: true });
+    const perNom = (a, b) => collator.compare(a.dades['Alumne/a'], b.dades['Alumne/a'])
+      || collator.compare(a.quadern_id, b.quadern_id);
+    const enfocat = this.document.activeElement;
+    this.ordre = [];
+    for (const { body, files, ordre: { criteri, descendent } } of this.grups) {
+      const sentit = descendent ? -1 : 1;
+      files.sort(({ quadern: a }, { quadern: b }) => {
+        if (criteri === 'alumne') return sentit * perNom(a, b);
+        const [va, vb] = [this.valorOrdre(a, criteri), this.valorOrdre(b, criteri)];
+        if (va === null || vb === null) return (va === null) - (vb === null) || perNom(a, b);
+        return sentit * (va < vb ? -1 : va > vb ? 1 : 0) || perNom(a, b);
+      });
+      body.append(...files.map(fila => fila.row));
+      this.ordre.push(...files.map(fila => fila.quadern));
+    }
+    // Moure una fila pot fer perdre el focus del seu botó.
+    if (enfocat?.isConnected && this.root?.contains(enfocat) && this.document.activeElement !== enfocat) {
+      enfocat.focus({ preventScroll: true });
+    }
   }
 
   /** Obre la fitxa d'un quadern i permet passar als alumnes veïns de la llista. */
-  obreQuadern(index, enfoca = 'torna') {
-    const quadern = this.ordre[index];
+  obreQuadern(quadern, enfoca = 'torna') {
+    const index = this.ordre.indexOf(quadern);
     const nom = item => item.dades['Alumne/a'] || '—';
     const anterior = index > 0 ? this.ordre[index - 1] : null;
     const seguent = index + 1 < this.ordre.length ? this.ordre[index + 1] : null;
     this.detallQuadern.render(this.container, quadern, () => {
       this.detallQuadern.desmunta();
       this.container.replaceChildren(this.root);
-      this.botons[index]?.focus({ preventScroll: true });
+      this.botoDe.get(quadern)?.focus({ preventScroll: true });
       this.container.scrollTop = this.scrollLlista;
     }, {
       textTorna: '← Torna a la llista de quaderns',
       navegacio: {
-        anterior: anterior && { etiqueta: nom(anterior), onClick: () => this.obreQuadern(index - 1, 'anterior') },
-        seguent: seguent && { etiqueta: nom(seguent), onClick: () => this.obreQuadern(index + 1, 'seguent') },
+        anterior: anterior && { etiqueta: nom(anterior), onClick: () => this.obreQuadern(anterior, 'anterior') },
+        seguent: seguent && { etiqueta: nom(seguent), onClick: () => this.obreQuadern(seguent, 'seguent') },
       },
       enfoca,
     });
   }
 
-  formatHores(hores) {
-    return Number.isFinite(hores)
-      ? `${new Intl.NumberFormat('ca', { maximumFractionDigits: 2 }).format(hores)} h` : '—';
-  }
-
-  /** Mostra les dates i incidències dels acords que estan en curs. */
-  mostraDatesIncidencies(cell, quadern) {
-    const dates = (quadern.acords ?? [])
-      .filter(acord => String(acord?.estat ?? '').trim() === 'En curs')
-      .map(acord => acord.dates || '—');
-    cell.textContent = dates.length ? dates.join(' · ') : '—';
-  }
-
-  /** El total es calcula amb els comptadors, sense deduir-lo de l'exempció. */
-  totalHores(quadern) {
-    const { hores_informades: informades, hores_restants_per_informar: restants } = quadern;
-    if (!Number.isFinite(informades) || !Number.isFinite(restants)) return null;
-    const total = informades + restants;
-    return Number.isFinite(total) ? total : null;
-  }
-
-  mostraHores(cell, quadern) {
-    const list = this.document.createElement('dl');
-    list.className = 'sbid-powertoys-dashboard__hours-list';
-    for (const [etiqueta, valor] of [
-      ['Hores curriculars', quadern.dades["Hores curriculars de l'estada a l'empresa"]],
-      ['Exempció', quadern.dades.Exempció],
-      ['Total a realitzar', this.formatHores(this.totalHores(quadern))],
-      ['Hores pendents de validar', this.formatHores(quadern.hores_restants_per_validar)],
-    ]) {
-      const term = this.document.createElement('dt');
-      term.textContent = etiqueta;
-      const description = this.document.createElement('dd');
-      description.textContent = valor ?? '—';
-      if (description.textContent.trim() === '') description.textContent = '—';
-      if (etiqueta === 'Hores pendents de validar'
-        && Number.isFinite(quadern.hores_restants_per_validar)
-        && quadern.hores_restants_per_validar > 40) {
-        const alerta = this.document.createElement('span');
-        alerta.setAttribute('role', 'img');
-        alerta.setAttribute('aria-label', 'Més de 40 h pendents de validar');
-        alerta.textContent = '⚠️';
-        description.append(' ', alerta);
+  /**
+   * Mostra tots els acords del quadern, estiguin en curs o no: les dates i
+   * incidències de cadascun (amb l'estat si no és «En curs») i, si hi ha
+   * datasource d'informes periòdics, els seus informes. Si n'hi ha de passats
+   * sense realitzar, marca l'avís a la targeta d'hores de la fila.
+   */
+  mostraDatesIncidencies(cell, quadern, targetaHores) {
+    const acords = quadern.acords ?? [];
+    if (!acords.length) {
+      cell.textContent = '—';
+      return;
+    }
+    const pendents = [];
+    for (const acord of acords) {
+      const estat = String(acord?.estat ?? '').trim();
+      const bloc = this.document.createElement('div');
+      bloc.className = 'sbid-powertoys-dashboard__acord';
+      if (estat === 'En curs') bloc.classList.add('sbid-powertoys-dashboard__acord--en-curs');
+      const dates = this.document.createElement('span');
+      dates.className = 'sbid-powertoys-dashboard__dates';
+      dates.textContent = acord?.dates || '—';
+      bloc.append(dates);
+      if (estat && estat !== 'En curs') {
+        const etiqueta = this.document.createElement('span');
+        etiqueta.className = 'sbid-powertoys-dashboard__estat-acord';
+        etiqueta.textContent = estat;
+        bloc.append(' ', etiqueta);
       }
-      list.append(term, description);
+      // El `document` d'un acord és «codi / codi provisional».
+      const codi = String(acord?.document ?? '').split('/')[0].trim();
+      if (this.informes && codi) {
+        const contenidor = this.document.createElement('div');
+        contenidor.className = 'sbid-powertoys-dashboard__informes';
+        contenidor.setAttribute('aria-busy', 'true');
+        bloc.append(contenidor);
+        pendents.push({ codi, contenidor });
+      }
+      cell.append(bloc);
     }
-    if (this.agenda && quadern.alumne_id) {
-      const term = this.document.createElement('dt');
-      term.textContent = 'Últim dia marcat';
-      const description = this.document.createElement('dd');
-      description.textContent = '…';
-      list.append(term, description);
-      this.carregaUltimDiaMarcat(quadern.alumne_id, description);
+    if (!pendents.length) return;
+    this.informesPeriodics().then(informes => {
+      let endarrerits = 0;
+      for (const { codi, contenidor } of pendents) {
+        const propis = (informes ?? []).filter(informe => informe.codi_acord === codi);
+        if (propis.length) contenidor.append(this.informesMensuals.render(propis));
+        endarrerits += this.informesMensuals.endarrerits(propis).length;
+        contenidor.setAttribute('aria-busy', 'false');
+      }
+      if (endarrerits) {
+        this.blocHores.marcaAlerta(targetaHores, endarrerits === 1
+          ? 'Hi ha 1 informe periòdic passat sense realitzar'
+          : `Hi ha ${endarrerits} informes periòdics passats sense realitzar`);
+      }
+    });
+  }
+
+  /** Una sola consulta d'informes per render; si falla, s'avisa i es resol amb null. */
+  informesPeriodics() {
+    if (!this.peticioInformes) {
+      const status = this.status;
+      this.peticioInformes = Promise.resolve().then(() => this.informes.informesPeriodics()).catch(error => {
+        this.logger?.error('Error en consultar els informes periòdics', error);
+        status.textContent = `${status.textContent} No s’han pogut carregar els informes periòdics.`.trim();
+        return null;
+      });
     }
-    cell.append(list);
+    return this.peticioInformes;
   }
 
   /**
-   * Carrega l'últim dia marcat d'un alumne (una sola vegada per render i
-   * alumne) i actualitza la descripció: data, `cap` o `—` si falla.
+   * Omple la cel·la amb l'últim dia marcat de l'alumne (una sola consulta
+   * per render i alumne): data, avís de cap dia marcat o `—` si falla.
    */
-  carregaUltimDiaMarcat(alumne_id, description) {
+  mostraUltimDiaMarcat(cell, quadern) {
+    const { alumne_id } = quadern;
+    if (!alumne_id) {
+      cell.textContent = '—';
+      return;
+    }
+    cell.textContent = '…';
+    const ultimDia = this.ultimDia;
     let peticio = this.peticionsDiaMarcats.get(alumne_id);
     if (!peticio) {
       peticio = this.agenda.ultimDiaMarcat(alumne_id).then(
@@ -279,50 +412,23 @@ export class Dashboard {
           this.logger?.error('Error en consultar l’últim dia marcat', error);
           return { error: true };
         },
-      );
+      ).then(resultat => {
+        ultimDia.set(alumne_id, resultat);
+        // Una recàrrega posterior substitueix el mapa: no cal reordenar.
+        if (ultimDia === this.ultimDia && this.grups.some(grup => grup.ordre.criteri === 'ultim')) this.aplicaOrdre();
+        return resultat;
+      });
       this.peticionsDiaMarcats.set(alumne_id, peticio);
     }
     peticio.then(resultat => {
-      description.textContent = resultat?.error
+      cell.textContent = resultat.error
         ? '—'
-        : resultat?.data
+        : resultat.data
           ? dataCurta(resultat.data)
           : `Cap dia marcat en els darrers ${this.agenda.limitMesos} mesos`;
     }).catch(error => {
       this.logger?.error('Error en mostrar l’últim dia marcat', error);
-      description.textContent = '—';
+      cell.textContent = '—';
     });
   }
-
-  /** Mostra les hores informades, les pendents i el progrés sobre el total a realitzar. */
-  mostraProgres(cell, quadern) {
-    const { hores_informades: completades, hores_restants_per_informar: restants } = quadern;
-    const format = new Intl.NumberFormat('ca', { maximumFractionDigits: 2 });
-    for (const [hores, etiqueta] of [[completades, 'informades'], [restants, 'pendents d’informar']]) {
-      const resum = this.document.createElement('span');
-      resum.className = 'sbid-powertoys-dashboard__hores';
-      resum.textContent = `${this.formatHores(hores)} ${etiqueta}`;
-      cell.append(resum);
-    }
-    if (!Number.isFinite(completades) || !Number.isFinite(restants) || completades < 0 || restants < 0) return;
-    const total = this.totalHores(quadern);
-    if (!Number.isFinite(total) || total <= 0) return;
-    const progress = this.document.createElement('div');
-    progress.className = 'sbid-powertoys-progress';
-    progress.setAttribute('role', 'progressbar');
-    progress.setAttribute('aria-valuemin', '0');
-    progress.setAttribute('aria-valuemax', String(total));
-    progress.setAttribute('aria-valuenow', String(completades));
-    progress.setAttribute('aria-label', `Hores informades · ${quadern.dades['Alumne/a']} · Quadern ${quadern.quadern_id}`);
-    progress.setAttribute('aria-valuetext', `${format.format(completades)} de ${format.format(total)} h informades; ${format.format(restants)} h pendents`);
-    const bar = this.document.createElement('div');
-    bar.className = 'sbid-powertoys-progress__bar';
-    bar.style.width = `${100 * completades / total}%`;
-    const percentatge = this.document.createElement('small');
-    percentatge.className = 'sbid-powertoys-dashboard__hores';
-    percentatge.textContent = `${format.format(100 * completades / total)}%`;
-    progress.append(bar);
-    cell.append(progress, percentatge);
-  }
-
 }

@@ -28,9 +28,14 @@ describe('DetallQuadern', () => {
     await component.render(container, acord, jest.fn());
 
     expect(datasource.consultaQuadern).toHaveBeenCalledWith('456', '547');
-    expect(container.querySelector('h3').textContent).toBe('Quadern 456 · Acord 123');
-    expect([...container.querySelectorAll('dt')].map(el => el.textContent)).toEqual(['Estat Quadern', 'Alumne/a', 'Estudi', 'Resultat']);
-    expect([...container.querySelectorAll('dd')].map(el => el.textContent)).toEqual(['Obert', 'Anna Exemple', 'Informàtica', 'Apte']);
+    expect(container.querySelector('.sbid-powertoys-quadern__ref').textContent).toBe('Quadern 456 · Acord 123');
+    expect(container.querySelector('h3').textContent).toBe('Anna Exemple');
+    expect(container.querySelector('.sbid-powertoys-quadern__estat').textContent).toBe('Obert');
+    expect(container.querySelector('.sbid-powertoys-quadern__estat').hidden).toBe(false);
+    expect(container.querySelector('.sbid-powertoys-quadern__estudi').textContent).toBe('Informàtica');
+    const camps = '.sbid-powertoys-quadern__fields';
+    expect([...container.querySelectorAll(`${camps} dt`)].map(el => el.textContent)).toEqual(['Resultat']);
+    expect([...container.querySelectorAll(`${camps} dd`)].map(el => el.textContent)).toEqual(['Apte']);
     expect([...container.querySelectorAll('th')].every(el => el.scope === 'col')).toBe(true);
     const rows = container.querySelectorAll('tbody tr');
     expect(rows).toHaveLength(2);
@@ -43,7 +48,6 @@ describe('DetallQuadern', () => {
     expect(container.querySelector('tbody button, tbody a')).toBeNull();
     expect(container.querySelector('table').classList).toContain('sbid-powertoys-table');
     expect(container.querySelector('table').parentElement.classList).toContain('sbid-powertoys-table-region');
-    expect(container.querySelector('dl').classList).toContain('sbid-powertoys-quadern__fields');
     expect(container.textContent).toContain(quadern.resolucions);
     expect(container.textContent).toContain(quadern.reconeixements);
     expect(container.querySelector('[aria-busy]').getAttribute('aria-busy')).toBe('false');
@@ -82,7 +86,9 @@ describe('DetallQuadern', () => {
     expect(progress.querySelector('.sbid-powertoys-progress__bar').style.width).toBe(`${100 * 316 / 515}%`);
     expect(progress.getAttribute('aria-valuetext')).toBe('316 de 515 h informades; 199 h pendents');
     expect(progress.getAttribute('aria-label')).toContain('Anna Exemple · Quadern 456');
-    expect(container.querySelector('.sbid-powertoys-quadern__progres h4').textContent).toBe('Hores informades');
+    expect(container.querySelector('.sbid-powertoys-quadern__progres h4').textContent).toBe('Hores');
+    expect(container.querySelector('.sbid-powertoys-quadern__progres .sbid-powertoys-hores')).not.toBeNull();
+    expect(container.querySelector('[data-xifra="validades"] dt').textContent).toBe('Validades');
     const rows = container.querySelectorAll('tbody tr');
     expect(rows[0].classList).toContain('sbid-powertoys-quadern__acord--en-curs');
     expect(rows[1].classList).toContain('sbid-powertoys-quadern__acord--anullat');
@@ -96,7 +102,8 @@ describe('DetallQuadern', () => {
   it('obre una fitxa des del Dashboard sense associar-la a un acord concret', async () => {
     const onTorna = jest.fn();
     await component.render(container, quadern, onTorna, { textTorna: '← Torna a la llista de quaderns' });
-    expect(container.querySelector('h3').textContent).toBe('Quadern 456');
+    expect(container.querySelector('.sbid-powertoys-quadern__ref').textContent).toBe('Quadern 456');
+    expect(container.querySelector('h3').textContent).toBe('Anna Exemple');
     const back = container.querySelector('[data-action="torna"]');
     expect(back.textContent).toBe('← Torna a la llista de quaderns');
     expect(container.querySelector('.sbid-powertoys-quadern__navegacio').hidden).toBe(true);
@@ -168,8 +175,8 @@ describe('DetallQuadern', () => {
     if (tipus === 'error') reject(new Error('Error antic'));
     else resolve(quadern);
     await pending;
-    expect(container.querySelector('h3').textContent).toContain('888');
-    expect(container.querySelector('dd').textContent).toBe('Un altre alumne');
+    expect(container.querySelector('.sbid-powertoys-quadern__ref').textContent).toContain('888');
+    expect(container.querySelector('h3').textContent).toBe('Un altre alumne');
     expect(container.querySelector('[role="alert"]').textContent).toBe('');
     expect(container.querySelector('[role="status"]').textContent).toBe('Quadern carregat.');
   });
@@ -203,8 +210,9 @@ describe('DetallQuadern', () => {
     expect(container.textContent).toContain('Aquest quadern no conté cap acord.');
     expect(container.querySelector('table')).toBeNull();
     expect([...container.querySelectorAll('h4')].map(el => el.textContent)).toEqual([
-      'Dades del quadern', 'Hores informades', 'Acords del quadern',
+      'Hores', 'Acords del quadern',
     ]);
+    expect(container.querySelector('.sbid-powertoys-quadern__fields')).toBeNull();
   });
 
   it('insereix els camps, acords i errors com a text sense interpretar HTML', async () => {
@@ -215,15 +223,50 @@ describe('DetallQuadern', () => {
       resolucions: html, reconeixements: html,
     });
     await component.render(container, { ...acord, codi: html }, jest.fn());
-    expect(container.querySelector('h3').textContent).toContain(html);
-    expect(container.querySelector('dt').textContent).toBe(html);
-    expect(container.querySelector('dd').textContent).toBe(html);
+    expect(container.querySelector('.sbid-powertoys-quadern__ref').textContent).toContain(html);
+    expect(container.querySelector('.sbid-powertoys-quadern__fields dt').textContent).toBe(html);
+    expect(container.querySelector('.sbid-powertoys-quadern__fields dd').textContent).toBe(html);
     expect(container.querySelector('tbody').textContent).toContain(html);
     expect(container.querySelector('img')).toBeNull();
     datasource.consultaQuadern.mockRejectedValueOnce(new Error(html));
     await component.carrega();
     expect(container.querySelector('[role="alert"]').textContent).toContain(html);
     expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('mostra el nom abans de la consulta, separa les dades destacades i posa l’agenda al costat', async () => {
+    let resolve;
+    datasource.consultaQuadern.mockReturnValue(new Promise(done => { resolve = done; }));
+    const agendaCalendari = { render: jest.fn(), desmunta: jest.fn() };
+    const blocHores = { render: jest.fn(() => document.createElement('i')), formatHores: () => 'x' };
+    component = new DetallQuadern({ document, datasource, agendaCalendari, blocHores });
+    const pending = component.render(container, { codi: '123', quadern_id: '456', alumne: 'Anna de la llista', estudi: 'Estudi llista' }, jest.fn());
+    expect(container.querySelector('h3').textContent).toBe('Anna de la llista');
+    expect(container.querySelector('.sbid-powertoys-quadern__estudi').textContent).toBe('Estudi llista');
+    expect(container.querySelector('.sbid-powertoys-quadern__estat').hidden).toBe(true);
+    const complet = {
+      ...quadern,
+      dades: {
+        ...quadern.dades, 'Estat Quadern': 'Pendent', 'Data primera matricula': '2025/2026',
+        "Hores curriculars de l'estada a l'empresa": '515h', Exempció: '0%',
+      },
+      qualificacio: {},
+    };
+    resolve(complet);
+    await pending;
+    expect(container.querySelector('h3').textContent).toBe('Anna Exemple');
+    expect(container.querySelector('.sbid-powertoys-quadern__estat').classList)
+      .toContain('sbid-powertoys-quadern__estat--pendent');
+    expect(blocHores.render).toHaveBeenCalledWith(complet, { ambValidades: true });
+    expect([...container.querySelectorAll('h4')].map(el => el.textContent)).toEqual([
+      'Hores', 'Acords del quadern', 'Altres dades del quadern', 'Resolucions', 'Reconeixements',
+    ]);
+    expect([...container.querySelectorAll('.sbid-powertoys-quadern__fields dt')].map(el => el.textContent))
+      .toEqual(['Data primera matricula']);
+    const cos = container.querySelector('.sbid-powertoys-quadern__cos');
+    expect([...cos.children].map(el => el.className))
+      .toEqual(['sbid-powertoys-quadern__principal', 'sbid-powertoys-quadern__lateral']);
+    expect(agendaCalendari.render.mock.calls[0][0]).toBe(cos.lastElementChild);
   });
 
   it('afegeix la secció Agenda amb l’alumne de la fitxa quan rep el component', async () => {
