@@ -225,4 +225,30 @@ describe('DetallQuadern', () => {
     expect(container.querySelector('[role="alert"]').textContent).toContain(html);
     expect(container.querySelector('img')).toBeNull();
   });
+
+  it('afegeix la secció Agenda amb l’alumne de la fitxa quan rep el component', async () => {
+    const agendaCalendari = { render: jest.fn(), desmunta: jest.fn() };
+    component = new DetallQuadern({ document, datasource, agendaCalendari });
+    await component.render(container, acord, jest.fn());
+    expect(agendaCalendari.render).toHaveBeenCalledTimes(1);
+    const [contingut, context] = agendaCalendari.render.mock.calls[0];
+    expect(context).toEqual({ alumne_id: '789', nom: 'Anna Exemple' });
+    expect(container.contains(contingut)).toBe(true);
+    // render() ja passa per desmunta(); el desmuntat explícit també es propaga.
+    expect(agendaCalendari.desmunta).toHaveBeenCalledTimes(1);
+    component.desmunta();
+    expect(agendaCalendari.desmunta).toHaveBeenCalledTimes(2);
+  });
+
+  it('omet la secció Agenda sense component o sense alumne_id', async () => {
+    component = new DetallQuadern({ document, datasource });
+    await component.render(container, acord, jest.fn());
+    expect(container.querySelector('.sbid-powertoys-agenda')).toBeNull();
+
+    const agendaCalendari = { render: jest.fn(), desmunta: jest.fn() };
+    component = new DetallQuadern({ document, datasource, agendaCalendari });
+    datasource.consultaQuadern.mockResolvedValue({ ...quadern, alumne_id: null });
+    await component.render(container, acord, jest.fn());
+    expect(agendaCalendari.render).not.toHaveBeenCalled();
+  });
 });

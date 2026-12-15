@@ -1,9 +1,12 @@
+import { dataCurta } from '../dates.js';
+
 /** Mostra els quaderns agrupats per estat i estudi, ordenats pel nom de l'alumne. */
 export class Dashboard {
-  constructor({ document, datasource, detallQuadern, logger } = {}) {
+  constructor({ document, datasource, detallQuadern, agenda = null, logger } = {}) {
     this.document = document;
     this.datasource = datasource;
     this.detallQuadern = detallQuadern;
+    this.agenda = agenda;
     this.logger = logger;
     this.root = null;
     this.container = null;
@@ -11,6 +14,7 @@ export class Dashboard {
     this.ordre = [];
     this.botons = [];
     this.scrollLlista = 0;
+    this.peticionsDiaMarcats = new Map();
   }
 
   render(container) {
@@ -106,6 +110,7 @@ export class Dashboard {
   mostraQuaderns(quaderns) {
     this.ordre = [];
     this.botons = [];
+    this.peticionsDiaMarcats = new Map();
     const estudis = new Map();
     const ordre = new Intl.Collator('ca', { sensitivity: 'base', numeric: true });
     for (const quadern of quaderns) {
@@ -250,7 +255,43 @@ export class Dashboard {
       }
       list.append(term, description);
     }
+    if (this.agenda && quadern.alumne_id) {
+      const term = this.document.createElement('dt');
+      term.textContent = 'Últim dia marcat';
+      const description = this.document.createElement('dd');
+      description.textContent = '…';
+      list.append(term, description);
+      this.carregaUltimDiaMarcat(quadern.alumne_id, description);
+    }
     cell.append(list);
+  }
+
+  /**
+   * Carrega l'últim dia marcat d'un alumne (una sola vegada per render i
+   * alumne) i actualitza la descripció: data, `cap` o `—` si falla.
+   */
+  carregaUltimDiaMarcat(alumne_id, description) {
+    let peticio = this.peticionsDiaMarcats.get(alumne_id);
+    if (!peticio) {
+      peticio = this.agenda.ultimDiaMarcat(alumne_id).then(
+        data => ({ data }),
+        error => {
+          this.logger?.error('Error en consultar l’últim dia marcat', error);
+          return { error: true };
+        },
+      );
+      this.peticionsDiaMarcats.set(alumne_id, peticio);
+    }
+    peticio.then(resultat => {
+      description.textContent = resultat?.error
+        ? '—'
+        : resultat?.data
+          ? dataCurta(resultat.data)
+          : `Cap dia marcat en els darrers ${this.agenda.limitMesos} mesos`;
+    }).catch(error => {
+      this.logger?.error('Error en mostrar l’últim dia marcat', error);
+      description.textContent = '—';
+    });
   }
 
   /** Mostra les hores informades, les pendents i el progrés sobre el total a realitzar. */

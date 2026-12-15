@@ -72,13 +72,15 @@ export class Quaderns {
         return this.extreuQuadern(document, quadern_id, programa);
       } catch (error) {
         if (programa !== null) throw error;
-        throw new Error(`${error.message} Si cal el programa, indica'l com a segon argument (newSystem, no el curs).`, { cause: error });
+        const detall = error?.message ?? String(error);
+        throw new Error(`${detall} Si cal el programa, indica'l com a segon argument (newSystem, no el curs).`, { cause: error });
       }
     } catch (error) {
       if (controller.signal.aborted) {
         throw new Error(`sBid no ha respost a la consulta del quadern ${quadern_id}.`, { cause: error });
       }
-      throw new Error(`No s'ha pogut consultar quadernId=${quadern_id}: ${error.message}`, { cause: error });
+      const detall = error?.message ?? String(error);
+      throw new Error(`No s'ha pogut consultar quadernId=${quadern_id}: ${detall}`, { cause: error });
     } finally {
       finestra.clearTimeout(timer);
     }

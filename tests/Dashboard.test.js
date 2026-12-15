@@ -325,4 +325,56 @@ describe('Dashboard', () => {
     expect(container.querySelector('[role="alert"]').textContent).toContain(html);
     expect(container.querySelector('img')).toBeNull();
   });
+
+  it('mostra l’últim dia marcat a la cel·la Hores quan hi ha datasource d’agenda', async () => {
+    const agenda = { ultimDiaMarcat: jest.fn().mockResolvedValue('2026-11-18') };
+    component = new Dashboard({ document, datasource, detallQuadern, agenda });
+    datasource.llistaQuaderns.mockResolvedValue([
+      { ...fitxa('1', 'Anna', 'Informàtica'), alumne_id: '2412239' },
+    ]);
+    await component.render(container);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(agenda.ultimDiaMarcat).toHaveBeenCalledWith('2412239');
+    const cell = container.querySelectorAll('tbody tr')[0].cells[2];
+    expect([...cell.querySelectorAll('dt')].map(el => el.textContent)).toEqual([
+      'Hores curriculars', 'Exempció', 'Total a realitzar', 'Hores pendents de validar', 'Últim dia marcat',
+    ]);
+    expect([...cell.querySelectorAll('dd')].pop().textContent).toBe('18/11/2026');
+  });
+
+  it('consulta una sola vegada per alumne i omple totes les files del mateix alumne', async () => {
+    const agenda = { ultimDiaMarcat: jest.fn().mockResolvedValue('2026-12-01') };
+    component = new Dashboard({ document, datasource, detallQuadern, agenda });
+    datasource.llistaQuaderns.mockResolvedValue([
+      { ...fitxa('1', 'Anna', 'Informàtica'), alumne_id: '2412239' },
+      { ...fitxa('2', 'Anna', 'Administració'), alumne_id: '2412239' },
+    ]);
+    await component.render(container);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(agenda.ultimDiaMarcat).toHaveBeenCalledTimes(1);
+    for (const file of container.querySelectorAll('tbody tr')) {
+      expect([...file.cells[2].querySelectorAll('dd')].pop().textContent).toBe('01/12/2026');
+    }
+  });
+
+  it('mostra «Cap dia marcat en els darrers12 mesos» sense data i «—» amb error sense trenkar el render', async () => {
+    const error = new Error('La sessió ha caducat.');
+    const agenda = {
+      limitMesos: 12,
+      ultimDiaMarcat: jest.fn().mockResolvedValueOnce(null).mockRejectedValueOnce(error),
+    };
+    const logger = { error: jest.fn() };
+    component = new Dashboard({ document, datasource, detallQuadern, agenda, logger });
+    datasource.llistaQuaderns.mockResolvedValue([
+      { ...fitxa('1', 'Anna', 'Informàtica'), alumne_id: '111' },
+      { ...fitxa('2', 'Bernat', 'Informàtica'), alumne_id: '222' },
+    ]);
+    await component.render(container);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const files = container.querySelectorAll('tbody tr');
+    expect([...files[0].cells[2].querySelectorAll('dd')].pop().textContent)
+      .toBe('Cap dia marcat en els darrers 12 mesos');
+    expect([...files[1].cells[2].querySelectorAll('dd')].pop().textContent).toBe('—');
+    expect(logger.error).toHaveBeenCalledWith('Error en consultar l’últim dia marcat', error);
+  });
 });

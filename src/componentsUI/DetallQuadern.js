@@ -1,8 +1,9 @@
 /** Mostra la fitxa d'un quadern i els acords de tots els cursos disponibles. */
 export class DetallQuadern {
-  constructor({ document, datasource, logger } = {}) {
+  constructor({ document, datasource, agendaCalendari = null, logger } = {}) {
     this.document = document;
     this.datasource = datasource;
+    this.agendaCalendari = agendaCalendari;
     this.logger = logger;
     this.root = null;
     this.consulta = 0;
@@ -59,6 +60,7 @@ export class DetallQuadern {
   /** Invalida les respostes pendents quan se surt de la fitxa. */
   desmunta() {
     this.consulta += 1;
+    this.agendaCalendari?.desmunta();
     this.carregant = false;
     this.root?.remove();
     this.root = null;
@@ -147,6 +149,14 @@ export class DetallQuadern {
       }
       region.append(table);
       this.content.append(region);
+    }
+    if (this.agendaCalendari && quadern.alumne_id) {
+      const contingut = this.document.createElement('div');
+      this.content.append(contingut);
+      this.agendaCalendari.render(contingut, {
+        alumne_id: quadern.alumne_id,
+        nom: quadern.dades['Alumne/a'],
+      });
     }
     this.mostraCamps('Qualificació', quadern.qualificacio);
     for (const [field, label] of [['resolucions', 'Resolucions'], ['reconeixements', 'Reconeixements']]) {
