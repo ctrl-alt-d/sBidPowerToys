@@ -154,5 +154,6 @@ vite.config.ts.timestamp-*
 # Playground
 playground/dist/
 
-# Claude Code: configuració local
+# Claude Code: configuració local (arnés i permisos)
+.claude/settings.json
 .claude/settings.local.json
