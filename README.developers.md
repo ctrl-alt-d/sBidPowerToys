@@ -36,6 +36,9 @@ Paràmetres de la URL:
 - `?retard=1000`: latència en ms de cada consulta (per veure els estats de càrrega).
 - `?error=quaderns|acords|agenda|informes`: fa fallar un datasource.
 - `?obre=0`: no obre l'overlay en carregar.
+- `?cau=0`: desactiva la memòria cau del navegador.
+- `?cau=caducada`: fa caducar les dades i l'estat de navegació desats per provar la tornada al Dashboard.
+- `?cau=malmesa`: malmet les dades desades per provar la mateixa tornada.
 
 ## Estructura
 
@@ -60,7 +63,8 @@ del quadern a pantalles estretes.
 
 ## Dashboard
 
-En obrir sBidPowerToys es carrega directament el «Dashboard». La barra de
+En obrir sBidPowerToys es restaura l’última vista desada dins dels darrers
+10 minuts; si no n’hi ha cap vàlida, es carrega el «Dashboard». La barra de
 progrés mostra quants quaderns s’han carregat respecte del total. «Veure
 acords» queda disponible com a acció secundària de la capçalera.
 Mostra una taula per estudi i estat amb les columnes **Alumne**, **Dates i
@@ -121,9 +125,41 @@ quaderns d’un mateix alumne i tots els estats. L’estudi, l’alumne i l’es
 es llegeixen de la fitxa del quadern, no de l’acord.
 
 Les dades es consulten en obrir sBidPowerToys, en prémer «Dashboard» o
-«Actualitza els quaderns».
-Si falla una consulta, es mostra un error i es pot reintentar. Tancar i
-reobrir l’overlay torna al Dashboard i n’actualitza les dades.
+«Actualitza els quaderns», però es reutilitzen les de la memòria cau durant
+10 minuts. Si falla una consulta, es mostra un error i es pot reintentar.
+
+## Memòria cau, restauració i «Recarrega tot»
+
+Les dades de sBid es desen a `localStorage` amb una caducitat de 10 minuts
+(`src/datasources/MemoriaCau.js`, documentat a
+[MemoriaCau.md](src/datasources/MemoriaCau.md)): la llista del Dashboard, la
+llista d’acords i cada fitxa per ID. Obtenir una fitxa des del Dashboard o des
+de la llista d’acords no torna a consultar sBid si ja és a la cau. Els errors
+no es desen; les llistes buides sí.
+
+Cada vista mostra a la línia d’estat l’antiguitat de les dades («23 quaderns
+carregats fa 4 min» o «Carregat fa 4 min») i un tooltip explica que es
+reconsultaran passats 10 minuts o abans amb «Actualitza» o «Recarrega tot».
+«Actualitza els quaderns» i «Actualitza els acords» salten la cau de la vista
+actual i et deixen on ets.
+
+També es desa l’estat de navegació (`src/EstatNavegacio.js`, clau
+`sbid-powertoys:v1:navegacio:<usuari>`, mateix TTL): vista activa, quadern
+obert i vistes d’origen, posició de scroll i ordre de cada taula. S’actualitza
+en canviar de vista, en tancar l’overlay i abans de recarregar o tancar la
+pestanya (`beforeunload`). En reobrir l’overlay es restaura la vista; si és una
+fitxa, es pinta la llista d’origen des de la cau i tot seguit la fitxa. Si
+falta alguna dada (caducada, malmesa o quadern inexistent a la llista) es
+torna al Dashboard i es descarta l’estat, sense fer consultes extra.
+
+El botó «Recarrega tot» de la capçalera, al costat de la creu de tancar,
+esborra tota la cau i l’estat de navegació, torna al Dashboard i el reconsulta,
+sense confirmació. Mentre recarrega queda desactivat. El botó «Actualitza» de
+cada vista conserva la vista actual i només en força la consulta.
+
+Quan la pàgina mostra el formulari d’inici de sessió (`#loginForm`),
+`updateButtonAvailability()` esborra la cau i l’estat de navegació per protegir
+un ordinador compartit.
 
 ### Noms dels alumnes des de la consola
 
@@ -136,8 +172,8 @@ Serveix per eliminar-los de les traces abans de compartir-les;
 
 El botó secundari «Veure acords» mostra tots els camps dels acords en una
 taula (`src/componentsUI/LlistaAcordsTest.js`). No consulta res fins que
-s’activa; tornar-lo a prémer, o «Actualitza els acords», en refresca les
-dades i permet reintentar després d’un error.
+s’activa; si les dades són a la memòria cau les reutilitza, i «Actualitza els
+acords» en força la consulta i permet reintentar després d’un error.
 
 ## Datasources
 
@@ -152,6 +188,7 @@ cerques poden canviar els filtres que sBid manté a la sessió.
 | `LlistaQuaderns` | Fitxes de tots els quaderns dels acords, sense repeticions. Combina els dos anteriors. | Dashboard |
 | `Agenda` ([agenda.md](src/datasources/agenda.md)) | Dies de l’agenda d’un alumne, dies no informats i últim dia marcat. | Dashboard i fitxa del quadern |
 | `InformesPeriodics` ([informesPeriodics.md](src/datasources/informesPeriodics.md)) | Informes mensuals de cada acord i el seu estat. | Dashboard |
+| `MemoriaCau` ([MemoriaCau.md](src/datasources/MemoriaCau.md)) | Cau genèrica a `localStorage` amb TTL de 10 minuts. | Controlador i components |
 
 El [README del directori](src/datasources/README.md) explica el patró comú i
 com afegir-ne un de nou. Cada document detalla el contracte, les peticions i

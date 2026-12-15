@@ -34,10 +34,17 @@ els dies no informats i l’últim dia marcat a la columna «Dies no informats»
 
 [informesPeriodics.js](./informesPeriodics.js) exporta `InformesPeriodics`,
 que consulta amb `fetch` les tasques «Informes periòdics» del mòdul Tasques
-(totes les pàgines) i en retorna la data, l’estat i el codi de l’acord.
+(totes les pàgines) i en retorna la data, l'estat i el codi de l'acord.
 [informesPeriodics.md](./informesPeriodics.md) en documenta la seqüència de
 peticions i els estats. El Dashboard en mostra els xips a «Dates i
 incidències».
+
+[MemoriaCau.js](./MemoriaCau.js) exporta `MemoriaCau`, una cau genèrica a
+`localStorage` amb TTL de 10 minuts que no és un datasource de sBid: embolcalla
+consultes ja existents i desa llistes, acords i fitxes per ID.
+[MemoriaCau.md](./MemoriaCau.md) en documenta el contracte, les claus i els
+errors. L'estat de navegació persistent viu a
+[EstatNavegacio.js](../EstatNavegacio.js).
 
 ## Investigar una operació abans d’implementar-la
 

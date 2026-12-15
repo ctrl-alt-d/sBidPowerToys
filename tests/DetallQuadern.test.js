@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals';
 import { DetallQuadern } from '../src/componentsUI/DetallQuadern.js';
+import { MemoriaCau } from '../src/datasources/MemoriaCau.js';
 
 describe('DetallQuadern', () => {
   let container;
@@ -293,5 +294,31 @@ describe('DetallQuadern', () => {
     datasource.consultaQuadern.mockResolvedValue({ ...quadern, alumne_id: null });
     await component.render(container, acord, jest.fn());
     expect(agendaCalendari.render).not.toHaveBeenCalled();
+  });
+
+  it('desa i reutilitza la fitxa per ID a la memòria cau i mostra l’antiguitat', async () => {
+    const dades = new Map();
+    const emmagatzematge = {
+      get length() { return dades.size; },
+      key(index) { return [...dades.keys()][index] ?? null; },
+      getItem(clau) { return dades.has(clau) ? dades.get(clau) : null; },
+      setItem(clau, valor) { dades.set(clau, String(valor)); },
+      removeItem(clau) { dades.delete(clau); },
+    };
+    let ara = 1_000_000;
+    const memoriaCau = new MemoriaCau({ emmagatzematge, ara: () => ara });
+    component = new DetallQuadern({ document, datasource, memoriaCau });
+
+    await component.render(container, acord, jest.fn());
+    expect(datasource.consultaQuadern).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[role="status"]').textContent).toBe('Quadern carregat.');
+    expect(emmagatzematge.getItem('sbid-powertoys:v1:anonim:quadern:456')).not.toBeNull();
+
+    ara += 4 * 60_000;
+    await component.render(container, acord, jest.fn());
+    expect(datasource.consultaQuadern).toHaveBeenCalledTimes(1);
+    const status = container.querySelector('[role="status"]');
+    expect(status.textContent).toBe('Carregat fa 4 min');
+    expect(status.title).toBe('Les dades es reconsultaran passats 10 min o abans amb «Actualitza» o «Recarrega tot».');
   });
 });

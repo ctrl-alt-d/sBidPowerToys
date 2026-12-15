@@ -2,10 +2,24 @@
  * Injecta la botonera superior i l'overlay de les eines disponibles.
  */
 export class OptionsBanner {
-  constructor({ document, onDashboard = () => {}, onListAgreements = () => {} } = {}) {
+  constructor({
+    document,
+    onDashboard = () => {},
+    onListAgreements = () => {},
+    onRestaurar = null,
+    onRecarregaTot = () => {},
+    onDesaNavegacio = () => {},
+    estatNavegacio = null,
+    memoriaCau = null,
+  } = {}) {
     this.document = document;
     this.onDashboard = onDashboard;
     this.onListAgreements = onListAgreements;
+    this.onRestaurar = onRestaurar;
+    this.onRecarregaTot = onRecarregaTot;
+    this.onDesaNavegacio = onDesaNavegacio;
+    this.estatNavegacio = estatNavegacio;
+    this.memoriaCau = memoriaCau;
     this.content = null;
     this.root = null;
     this.overlay = null;
@@ -13,6 +27,8 @@ export class OptionsBanner {
     this.dashboardButton = null;
     this.agreementsButton = null;
     this.closeButton = null;
+    this.reloadButton = null;
+    this.recarregant = false;
   }
 
   render() {
@@ -125,6 +141,7 @@ export class OptionsBanner {
 
         .sbid-powertoys-button:focus-visible,
         .sbid-powertoys-options__close:focus-visible,
+        .sbid-powertoys-options__reload:focus-visible,
         .sbid-powertoys-table-region:focus-visible {
           outline: 3px solid rgba(13, 110, 253, 0.4);
           outline-offset: 2px;
@@ -209,6 +226,39 @@ export class OptionsBanner {
           gap: 0.5rem;
           justify-self: end;
           min-width: 0;
+        }
+
+        .sbid-powertoys-options__accions {
+          display: flex;
+          align-items: center;
+          gap: 0.25rem;
+        }
+
+        .sbid-powertoys-options__reload {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          min-height: 2.25rem;
+          padding: 0 0.6rem;
+          border: 1px solid #6c757d;
+          border-radius: 0.375rem;
+          background: transparent;
+          color: #495057;
+          cursor: pointer;
+          font: inherit;
+          font-weight: 600;
+          line-height: 1.2;
+          white-space: nowrap;
+        }
+
+        .sbid-powertoys-options__reload:hover {
+          background: #e9ecef;
+          color: #000;
+        }
+
+        .sbid-powertoys-options__reload:disabled {
+          cursor: not-allowed;
+          opacity: 0.65;
         }
 
         .sbid-powertoys-options__close {
@@ -1082,6 +1132,10 @@ export class OptionsBanner {
             flex: 1 1 auto;
           }
 
+          .sbid-powertoys-options__reload-text {
+            display: none;
+          }
+
           .sbid-powertoys-options__content {
             padding: 1rem 0.75rem;
           }
@@ -1146,7 +1200,10 @@ export class OptionsBanner {
               <button class="sbid-powertoys-options__menu-button sbid-powertoys-button sbid-powertoys-button--primary" data-action="dashboard" type="button" aria-pressed="true">Dashboard</button>
               <button class="sbid-powertoys-options__menu-button sbid-powertoys-button sbid-powertoys-button--outline-secondary" data-action="acords" type="button" aria-pressed="false">Veure acords</button>
             </nav>
-            <button class="sbid-powertoys-options__close" type="button" aria-label="Tancar sBidPowerToys"><span aria-hidden="true">×</span></button>
+            <div class="sbid-powertoys-options__accions">
+              <button class="sbid-powertoys-options__reload" data-action="recarrega-tot" type="button" aria-label="Recarrega tot" title="Torna a consultar totes les dades i descarta tot el que hi ha desat al navegador"><span aria-hidden="true">⟳</span><span class="sbid-powertoys-options__reload-text">Recarrega tot</span></button>
+              <button class="sbid-powertoys-options__close" type="button" aria-label="Tancar sBidPowerToys"><span aria-hidden="true">×</span></button>
+            </div>
           </header>
           <div class="sbid-powertoys-options__content"></div>
         </div>
@@ -1158,12 +1215,20 @@ export class OptionsBanner {
     this.dashboardButton = this.overlay.querySelector('[data-action="dashboard"]');
     this.agreementsButton = this.overlay.querySelector('[data-action="acords"]');
     this.closeButton = this.overlay.querySelector('.sbid-powertoys-options__close');
+    this.reloadButton = this.overlay.querySelector('[data-action="recarrega-tot"]');
     this.content = this.overlay.querySelector('.sbid-powertoys-options__content');
     this.updateButtonAvailability();
 
     this.openButton.addEventListener('click', () => this.openOverlay());
-    this.dashboardButton.addEventListener('click', () => this.showDashboard());
-    this.agreementsButton.addEventListener('click', () => this.showAgreements());
+    this.dashboardButton.addEventListener('click', () => {
+      this.showDashboard();
+      this.desaNavegacio();
+    });
+    this.agreementsButton.addEventListener('click', () => {
+      this.showAgreements();
+      this.desaNavegacio();
+    });
+    this.reloadButton.addEventListener('click', () => this.recarregaTot());
     this.closeButton.addEventListener('click', () => this.closeOverlay());
     this.overlay.addEventListener('click', (event) => {
       if (event.target === this.overlay) {
@@ -1177,6 +1242,7 @@ export class OptionsBanner {
         this.keepFocusInOverlay(event);
       }
     });
+    this.document.defaultView?.addEventListener('beforeunload', () => this.desaNavegacio());
   }
 
   openOverlay() {
@@ -1188,18 +1254,83 @@ export class OptionsBanner {
 
     this.overlay.hidden = false;
     this.openButton.setAttribute('aria-expanded', 'true');
-    this.showDashboard();
+    let estat = null;
+    try {
+      estat = this.estatNavegacio?.recupera?.() ?? null;
+    } catch {
+      estat = null;
+    }
+    const restaurat = estat ? this.restauraVista(estat) : false;
+    if (!restaurat) {
+      if (estat) this.estatNavegacio?.esborra?.();
+      this.showDashboard();
+    }
     this.dashboardButton.focus();
   }
 
-  showDashboard() {
-    this.updateNavigation('dashboard');
-    return this.onDashboard(this.content);
+  /** Restaura la vista desada o retorna `false` si no es pot restaurar. */
+  restauraVista(estat) {
+    if (typeof this.onRestaurar === 'function') {
+      let fet = false;
+      try {
+        fet = this.onRestaurar(estat, this.content);
+      } catch {
+        fet = false;
+      }
+      if (!fet) return false;
+      this.updateNavigation(this.vistaDeNavegacio(estat));
+      return true;
+    }
+    if (estat.vista === 'dashboard') {
+      this.updateNavigation('dashboard');
+      this.onDashboard(this.content, { restauracio: estat });
+      return true;
+    }
+    if (estat.vista === 'acords') {
+      this.updateNavigation('acords');
+      this.onListAgreements(this.content, { restauracio: estat });
+      return true;
+    }
+    return false;
   }
 
-  showAgreements() {
+  /** Botó de navegació actiu que correspon a una vista desada. */
+  vistaDeNavegacio(estat) {
+    if (estat.vista === 'acords') return 'acords';
+    if (estat.vista === 'quadern') {
+      return estat.vistesOrigen?.[0] === 'acords' ? 'acords' : 'dashboard';
+    }
+    return 'dashboard';
+  }
+
+  /** Desa l'estat de navegació actual si el controlador ho permet. */
+  desaNavegacio() {
+    this.onDesaNavegacio?.();
+  }
+
+  /** Recarrega totes les dades i torna al Dashboard sense confirmació. */
+  async recarregaTot() {
+    if (this.recarregant || !this.reloadButton) return;
+    this.recarregant = true;
+    this.reloadButton.disabled = true;
+    try {
+      await this.onRecarregaTot();
+      this.updateNavigation('dashboard');
+      await this.showDashboard({ forca: true });
+    } finally {
+      this.recarregant = false;
+      if (this.reloadButton) this.reloadButton.disabled = false;
+    }
+  }
+
+  showDashboard(opcions = null) {
+    this.updateNavigation('dashboard');
+    return opcions ? this.onDashboard(this.content, opcions) : this.onDashboard(this.content);
+  }
+
+  showAgreements(opcions = null) {
     this.updateNavigation('acords');
-    return this.onListAgreements(this.content);
+    return opcions ? this.onListAgreements(this.content, opcions) : this.onListAgreements(this.content);
   }
 
   updateNavigation(activeView) {
@@ -1214,6 +1345,7 @@ export class OptionsBanner {
 
   closeOverlay() {
     if (this.overlay && !this.overlay.hidden) {
+      this.onDesaNavegacio?.();
       this.overlay.hidden = true;
       this.openButton.setAttribute('aria-expanded', 'false');
       this.openButton.focus();
@@ -1230,6 +1362,8 @@ export class OptionsBanner {
 
     if (loginRequired) {
       this.openButton.title = 'Inicia sessió per activar sBidPowerToys';
+      this.memoriaCau?.esborraTot?.();
+      this.estatNavegacio?.esborra?.();
     } else {
       this.openButton.removeAttribute('title');
     }
