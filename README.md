@@ -15,24 +15,36 @@ pnpm run build
 La compilació genera `dist/script.user.js`, que es pot instal·lar des de
 Tampermonkey durant el desenvolupament.
 
-## Playground
+### Playground
 
-`pnpm run playground` serveix a `http://127.0.0.1:8123/` una pàgina falsa amb
-el mateix controlador del userscript i datasources falsos
-(`playground/`). Totes les dades són inventades i no es fa cap petició a
-sBid, de manera que es pot treballar la interfície sense sessió ni dades
-reals. Cada recàrrega recompila el codi de `src/`.
+Pàgina falsa amb el mateix controlador del userscript i dades inventades
+(`playground/`), per treballar la interfície sense sessió ni cap petició a
+sBid.
 
-Paràmetres de la URL: `?retard=300` (latència en ms de cada consulta),
-`?error=quaderns|acords|agenda|informes` (fa fallar un datasource) i `?obre=0` (no
-obre l'overlay en carregar). El port es canvia amb la variable `PORT`.
+```bash
+pnpm run playground              # http://127.0.0.1:8123/
+PORT=8200 pnpm run playground    # en un altre port
+```
+
+S'atura amb `Ctrl+C`. Cada recàrrega de la pàgina recompila el codi de
+`src/`: no cal reiniciar-lo. Si surt `address already in use`, ja n'hi ha un
+d'engegat o el port està ocupat: `lsof -i :8123` diu quin procés és.
+
+Paràmetres de la URL:
+
+- `?retard=1000`: latència en ms de cada consulta (per veure els estats de càrrega).
+- `?error=quaderns|acords|agenda|informes`: fa fallar un datasource.
+- `?obre=0`: no obre l'overlay en carregar.
 
 ## Estructura
 
 - `src/`: codi font modular del userscript.
 - `src/componentsUI/`: components de presentació amb dependències injectades.
+- `src/datasources/`: consultes a sBid (vegeu [Datasources](#datasources)).
+- `playground/`: pàgina de proves amb datasources falsos.
 - `tests/`: proves Jest amb jsdom.
-- `build/`: capçalera Tampermonkey i configuració de compilació.
+- `build/`: capçalera Tampermonkey, versió i configuració de compilació.
+- `dist/`: userscript generat; no s'edita a mà.
 - `doc/`: notes funcionals i documentació d'investigació de sBid.
 
 La versió es defineix a `build/version.js`.
@@ -96,7 +108,8 @@ detall dels acords separa les hores reals i estimades en dues columnes.
 La fitxa del quadern té el nom de l’alumne com a títol, amb l’estat, l’estudi
 i l’ID del quadern a sota. A continuació mostra la targeta d’hores (amb les
 hores validades) i la taula d’acords, amb l’agenda al costat en pantalles
-amples. Els camps de la capçalera de sBid que no tenen lloc propi surten a
+amples: un calendari mensual navegable amb l’estat de cada dia
+(`src/componentsUI/AgendaCalendari.js`). Els camps de la capçalera de sBid que no tenen lloc propi surten a
 «Altres dades del quadern», abans de la qualificació, les resolucions i els
 reconeixements.
 
@@ -118,41 +131,27 @@ els noms dels alumnes tal com els mostra sBid, sense repeticions i ordenats.
 Serveix per eliminar-los de les traces abans de compartir-les;
 `copy(nomsAlumnes().join('\n'))` els copia al porta-retalls.
 
-## Datasource d’acords
+## Veure acords
 
-`src/datasources/acords.js` exporta la classe `Acords`. Es fa servir des
-d’un document de sBid amb la sessió iniciada:
+El botó secundari «Veure acords» mostra tots els camps dels acords en una
+taula (`src/componentsUI/LlistaAcordsTest.js`). No consulta res fins que
+s’activa; tornar-lo a prémer, o «Actualitza els acords», en refresca les
+dades i permet reintentar després d’un error.
 
-```js
-import { Acords } from './datasources/acords.js';
+## Datasources
 
-const datasource = new Acords({ document });
-const acords = await datasource.acordsActualsIAdjacents();
-```
+Les classes de `src/datasources/` consulten sBid amb la sessió iniciada del
+navegador i retornen dades, sense presentació. Només llegeixen, però les
+cerques poden canviar els filtres que sBid manté a la sessió.
 
-Retorna un array d’objectes amb els mateixos camps que `llista-acords.py`:
-`codi`, `curs`, `estudi`, `tipus`, `estat`, `data_inici`, `data_fi`, `alumne`,
-`responsabilitat_ss`, `codi_provisional`, `programa` i `quadern_id`.
-Els valors són text i els identificadors opcionals absents són `null`.
-`curs` és l’etiqueta visible; les dates conserven el format de sBid.
+| Classe | Què retorna | On es fa servir |
+| --- | --- | --- |
+| `Acords` ([acords.md](src/datasources/acords.md)) | Acords del curs actual i dels adjacents. | «Veure acords» i `LlistaQuaderns` |
+| `Quaderns` ([quaderns.md](src/datasources/quaderns.md)) | Fitxa d’un quadern: capçalera, hores, acords i qualificació. | Fitxa del quadern i `LlistaQuaderns` |
+| `LlistaQuaderns` | Fitxes de tots els quaderns dels acords, sense repeticions. Combina els dos anteriors. | Dashboard |
+| `Agenda` ([agenda.md](src/datasources/agenda.md)) | Dies de l’agenda d’un alumne, dies no informats i últim dia marcat. | Dashboard i fitxa del quadern |
+| `InformesPeriodics` ([informesPeriodics.md](src/datasources/informesPeriodics.md)) | Informes mensuals de cada acord i el seu estat. | Dashboard |
 
-Com la referència Python, consulta el curs seleccionat al formulari inicial,
-l’anterior i el posterior si existeixen, amb totes les pàgines de cada curs.
-Utilitza un iframe ocult temporal per executar `canviarCurs()` i conservar
-els camps ocults de sBid. Retira l’iframe en acabar, també en cas d’error.
-Les crides simultànies a la mateixa instància comparteixen la consulta;
-una crida posterior torna a consultar sBid. El límit per navegació és de
-30 segons, configurable amb `timeoutMs` al constructor. Els errors rebutgen
-la promesa, sense retornar resultats parcials.
-
-El botó secundari «Veure acords» de sBidPowerToys activa el component
-`src/componentsUI/LlistaAcordsTest.js`. Mostra tots els camps en una taula
-amb desplaçament, el nombre d’acords i els estats de càrrega, resultat buit
-i error. «Actualitza els acords» torna a consultar el datasource i permet
-reintentar després d’un error. La llista no fa la seva consulta addicional
-fins que s’activa «Veure acords». Tornar a prémer l’opció del menú actualitza
-les dades.
-
-Les consultes comparteixen
-la sessió del navegador i poden modificar l’estat de cerca mantingut per
-sBid al servidor.
+El [README del directori](src/datasources/README.md) explica el patró comú i
+com afegir-ne un de nou. Cada document detalla el contracte, les peticions i
+els errors.
