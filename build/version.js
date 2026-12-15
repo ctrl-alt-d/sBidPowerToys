@@ -1,2 +1,2 @@
 /** Font de veritat de la versió del userscript. */
-export const version = '0.3.0';
+export const version = '0.3.1';

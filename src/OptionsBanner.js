@@ -429,14 +429,35 @@ export class OptionsBanner {
         .sbid-powertoys-dashboard__taula th:nth-child(2) { width: 30%; }
         .sbid-powertoys-dashboard__taula th:nth-child(4) { width: 14%; }
 
+        /* Un bloc per acord: dates, estat (si no és en curs) i els seus informes. */
+        .sbid-powertoys-dashboard__acord + .sbid-powertoys-dashboard__acord {
+          margin-top: 0.6rem;
+          padding-top: 0.6rem;
+          border-top: 1px dashed #dee2e6;
+        }
+
         .sbid-powertoys-dashboard__dates {
-          display: block;
-          color: #495057;
+          color: #6c757d;
           font-size: 0.875rem;
         }
 
+        .sbid-powertoys-dashboard__acord--en-curs .sbid-powertoys-dashboard__dates {
+          color: #212529;
+          font-weight: 600;
+        }
+
+        .sbid-powertoys-dashboard__estat-acord {
+          padding: 0.05rem 0.45rem;
+          border-radius: 999px;
+          background: #e9ecef;
+          color: #495057;
+          font-size: 0.75rem;
+          font-weight: 600;
+          white-space: nowrap;
+        }
+
         .sbid-powertoys-dashboard__informes:not(:empty) {
-          margin-top: 0.5rem;
+          margin-top: 0.35rem;
         }
 
         /* Informes mensuals: un xip per mes amb color i lletra d'estat. */

@@ -64,8 +64,9 @@ sempre al final, i un alumne sense cap dia marcat es considera el més
 endarrerit. L’ordre de cada taula es conserva en actualitzar, i la navegació
 anterior/següent de la fitxa segueix l’ordre visible.
 
-«Dates i incidències» mostra les dates dels acords en curs i, a sota, un xip
-per cada informe periòdic (mensual) d’aquests acords
+«Dates i incidències» mostra tots els acords del quadern, estiguin en curs
+o no: les dates i incidències de cadascun (amb l’estat si no és «En curs»)
+i, a sota, un xip per cada informe periòdic (mensual) d’aquell acord
 (`src/componentsUI/InformesMensuals.js`): mes (`11/26`), color i lletra
 d’estat (R realitzat en verd, P pendent en gris, o en vermell si la data ja
 ha passat, i «?» per a un estat desconegut) i un popup amb la data i el text

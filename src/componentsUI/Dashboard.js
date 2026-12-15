@@ -324,33 +324,58 @@ export class Dashboard {
   }
 
   /**
-   * Mostra les dates i incidències dels acords en curs i, si hi ha datasource
-   * d'informes periòdics, l'estat dels informes d'aquests acords. Si n'hi ha
-   * de passats sense realitzar, marca l'avís a la targeta d'hores de la fila.
+   * Mostra tots els acords del quadern, estiguin en curs o no: les dates i
+   * incidències de cadascun (amb l'estat si no és «En curs») i, si hi ha
+   * datasource d'informes periòdics, els seus informes. Si n'hi ha de passats
+   * sense realitzar, marca l'avís a la targeta d'hores de la fila.
    */
   mostraDatesIncidencies(cell, quadern, targetaHores) {
-    const enCurs = (quadern.acords ?? []).filter(acord => String(acord?.estat ?? '').trim() === 'En curs');
-    const text = this.document.createElement('span');
-    text.className = 'sbid-powertoys-dashboard__dates';
-    text.textContent = enCurs.length ? enCurs.map(acord => acord.dates || '—').join(' · ') : '—';
-    cell.append(text);
-    // El `document` d'un acord és «codi / codi provisional».
-    const codis = new Set(enCurs.map(acord => String(acord.document ?? '').split('/')[0].trim()).filter(Boolean));
-    if (!this.informes || !codis.size) return;
-    const contenidor = this.document.createElement('div');
-    contenidor.className = 'sbid-powertoys-dashboard__informes';
-    contenidor.setAttribute('aria-busy', 'true');
-    cell.append(contenidor);
+    const acords = quadern.acords ?? [];
+    if (!acords.length) {
+      cell.textContent = '—';
+      return;
+    }
+    const pendents = [];
+    for (const acord of acords) {
+      const estat = String(acord?.estat ?? '').trim();
+      const bloc = this.document.createElement('div');
+      bloc.className = 'sbid-powertoys-dashboard__acord';
+      if (estat === 'En curs') bloc.classList.add('sbid-powertoys-dashboard__acord--en-curs');
+      const dates = this.document.createElement('span');
+      dates.className = 'sbid-powertoys-dashboard__dates';
+      dates.textContent = acord?.dates || '—';
+      bloc.append(dates);
+      if (estat && estat !== 'En curs') {
+        const etiqueta = this.document.createElement('span');
+        etiqueta.className = 'sbid-powertoys-dashboard__estat-acord';
+        etiqueta.textContent = estat;
+        bloc.append(' ', etiqueta);
+      }
+      // El `document` d'un acord és «codi / codi provisional».
+      const codi = String(acord?.document ?? '').split('/')[0].trim();
+      if (this.informes && codi) {
+        const contenidor = this.document.createElement('div');
+        contenidor.className = 'sbid-powertoys-dashboard__informes';
+        contenidor.setAttribute('aria-busy', 'true');
+        bloc.append(contenidor);
+        pendents.push({ codi, contenidor });
+      }
+      cell.append(bloc);
+    }
+    if (!pendents.length) return;
     this.informesPeriodics().then(informes => {
-      const propis = (informes ?? []).filter(informe => codis.has(informe.codi_acord));
-      if (propis.length) contenidor.append(this.informesMensuals.render(propis));
-      const endarrerits = this.informesMensuals.endarrerits(propis).length;
+      let endarrerits = 0;
+      for (const { codi, contenidor } of pendents) {
+        const propis = (informes ?? []).filter(informe => informe.codi_acord === codi);
+        if (propis.length) contenidor.append(this.informesMensuals.render(propis));
+        endarrerits += this.informesMensuals.endarrerits(propis).length;
+        contenidor.setAttribute('aria-busy', 'false');
+      }
       if (endarrerits) {
         this.blocHores.marcaAlerta(targetaHores, endarrerits === 1
           ? 'Hi ha 1 informe periòdic passat sense realitzar'
           : `Hi ha ${endarrerits} informes periòdics passats sense realitzar`);
       }
-      contenidor.setAttribute('aria-busy', 'false');
     });
   }
 

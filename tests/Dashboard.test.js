@@ -197,29 +197,29 @@ describe('Dashboard', () => {
     const enCurs = { estat: 'En curs', document: '2026100 / FP100', dates: 'de 14/09/2026 a 28/05/2027' };
     const informe = (codi_acord, mes) => ({ codi_acord, mes, estat: 'realitzat' });
 
-    it('fa una sola consulta i reparteix els informes pels acords en curs de cada quadern', async () => {
+    it('fa una sola consulta i posa els informes de cada acord sota el seu acord, en curs o no', async () => {
       const llista = [informe('2026100', '202609'), informe('2026200', '202609'), informe('2026100', '202610'), informe('2025999', '202509'), informe(null, '202609')];
       const informes = { informesPeriodics: jest.fn().mockResolvedValue(llista) };
       const informesMensuals = { render: jest.fn(() => document.createElement('ul')), endarrerits: jest.fn(() => []) };
       component = new Dashboard({ document, datasource, detallQuadern, informes, informesMensuals });
       datasource.llistaQuaderns.mockResolvedValue([
-        ambAcords('1', 'Anna', { estat: 'Tancat', document: '2025999 / FP99' }, enCurs),
+        ambAcords('1', 'Anna', { estat: 'Tancat', document: '2025999 / FP99', dates: 'de 15/09/2025 a 29/05/2026' }, enCurs),
         ambAcords('2', 'Bernat', { ...enCurs, document: '2026200 / FP200' }),
-        ambAcords('3', 'Carla', { ...enCurs, document: '2026300 / FP300' }),
-        ambAcords('4', 'Dídac', { estat: 'Tancat', document: '2025999 / FP99' }),
+        ambAcords('3', 'Carla', { ...enCurs, document: '2026300 / FP300' }, { estat: 'Esborrany', document: '' }),
       ]);
       await component.render(container);
-      const cells = [...container.querySelectorAll('tbody tr')].map(row => row.cells[1]);
-      expect(cells[0].querySelector('.sbid-powertoys-dashboard__dates').textContent).toBe('de 14/09/2026 a 28/05/2027');
-      expect(cells[0].querySelector('.sbid-powertoys-dashboard__informes').getAttribute('aria-busy')).toBe('true');
+      const contenidors = () => [...container.querySelectorAll('tbody tr')]
+        .map(row => [...row.cells[1].querySelectorAll('.sbid-powertoys-dashboard__acord')]
+          .map(bloc => bloc.querySelector('.sbid-powertoys-dashboard__informes')));
+      expect(contenidors()[0].map(el => el.getAttribute('aria-busy'))).toEqual(['true', 'true']);
       await new Promise(resolve => setTimeout(resolve, 0));
       expect(informes.informesPeriodics).toHaveBeenCalledTimes(1);
       expect(informesMensuals.render.mock.calls.map(([propis]) => propis)).toEqual([
-        [llista[0], llista[2]], [llista[1]],
+        [llista[3]], [llista[0], llista[2]], [llista[1]],
       ]);
-      const contenidors = cells.map(cell => cell.querySelector('.sbid-powertoys-dashboard__informes'));
-      expect(contenidors.map(el => el?.children.length ?? null)).toEqual([1, 1, 0, null]);
-      expect(contenidors.slice(0, 3).map(el => el.getAttribute('aria-busy'))).toEqual(['false', 'false', 'false']);
+      expect(contenidors().map(fila => fila.map(el => el?.children.length ?? null))).toEqual([[1, 1], [1], [0, null]]);
+      expect(contenidors().flat().filter(Boolean).map(el => el.getAttribute('aria-busy')))
+        .toEqual(['false', 'false', 'false', 'false']);
 
       await component.carrega();
       await new Promise(resolve => setTimeout(resolve, 0));
@@ -278,23 +278,33 @@ describe('Dashboard', () => {
     });
   });
 
-  it('mostra les dates i incidències només dels acords en curs', async () => {
+  it('mostra les dates i incidències de tots els acords, amb l’estat dels que no estan en curs', async () => {
     const primer = {
       ...fitxa('1', 'Anna', 'Informàtica'),
       acords: [
         { estat: 'Tancat', dates: '01/09/2024 - 30/06/2025' },
         { estat: ' En curs ', dates: '01/09/2025 - 30/06/2026 Incidència pendent' },
-        { estat: 'En curs', dates: '<b>01/09/2026 - 30/06/2027</b>' },
+        { estat: 'Anul·lat', dates: '<b>01/09/2026 - 30/06/2027</b>' },
+        { estat: '', dates: '' },
       ],
     };
-    const segon = { ...fitxa('2', 'Bernat', 'Informàtica'), acords: [{ estat: 'Finalitzat', dates: '01/09/2024 - 30/06/2025' }] };
+    const segon = fitxa('2', 'Bernat', 'Informàtica');
     datasource.llistaQuaderns.mockResolvedValue([primer, segon]);
 
     await component.render(container);
 
-    const dates = [...container.querySelectorAll('tbody tr')].map(row => row.cells[1].textContent);
-    expect(dates).toEqual(['01/09/2025 - 30/06/2026 Incidència pendent · <b>01/09/2026 - 30/06/2027</b>', '—']);
+    const cells = [...container.querySelectorAll('tbody tr')].map(row => row.cells[1]);
+    const blocs = [...cells[0].querySelectorAll('.sbid-powertoys-dashboard__acord')];
+    expect(blocs.map(bloc => bloc.querySelector('.sbid-powertoys-dashboard__dates').textContent)).toEqual([
+      '01/09/2024 - 30/06/2025', '01/09/2025 - 30/06/2026 Incidència pendent', '<b>01/09/2026 - 30/06/2027</b>', '—',
+    ]);
+    expect(blocs.map(bloc => bloc.querySelector('.sbid-powertoys-dashboard__estat-acord')?.textContent ?? null))
+      .toEqual(['Tancat', null, 'Anul·lat', null]);
+    expect(blocs.map(bloc => bloc.classList.contains('sbid-powertoys-dashboard__acord--en-curs')))
+      .toEqual([false, true, false, false]);
+    expect(cells[1].textContent).toBe('—');
     expect(container.querySelector('tbody img, tbody b')).toBeNull();
+    expect(container.querySelector('.sbid-powertoys-dashboard__informes')).toBeNull();
   });
 
   it('obre el detall existent i torna a la mateixa llista sense recarregar-la', async () => {
