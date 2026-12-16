@@ -435,7 +435,7 @@ describe('Dashboard', () => {
     expect(container.querySelector('button').disabled).toBe(false);
     expect(container.querySelector('[aria-busy]').getAttribute('aria-busy')).toBe('false');
     container.querySelector('button').click();
-    await Promise.resolve();
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(container.querySelector('[role="alert"]').textContent).toBe('');
     expect(container.querySelector('[role="status"]').textContent).toBe('No s’ha trobat cap quadern.');
   });
@@ -558,5 +558,80 @@ describe('Dashboard', () => {
     expect(files[0].cells[3].textContent).toBe('3Cap dia marcat');
     expect(files[1].cells[3].textContent).toBe('—');
     expect(logger.error).toHaveBeenCalledWith('Error en consultar els dies no informats', error);
+  });
+
+  it('mostra l’antiguitat de les dades i el tooltip de reconsulta', async () => {
+    const memoriaCau = {
+      obte: jest.fn().mockResolvedValue({ dades: [fitxa('1', 'Anna', 'Informàtica')], deCau: true, minuts: 4 }),
+    };
+    component = new Dashboard({ document, datasource, detallQuadern, memoriaCau });
+    await component.render(container);
+    expect(memoriaCau.obte).toHaveBeenCalledWith(
+      'dashboard',
+      expect.any(Function),
+      { forca: false },
+    );
+    expect(container.querySelector('[role="status"]').textContent).toBe('1 quadern carregat fa 4 min');
+    expect(container.querySelector('[role="status"]').title).toBe(
+      'Les dades es reconsultaran passats 10 min o abans amb «Actualitza» o «Recarrega tot».',
+    );
+
+    memoriaCau.obte.mockResolvedValue({ dades: [fitxa('1', 'Anna', 'Informàtica'), fitxa('2', 'Bernat', 'Informàtica')], deCau: false, minuts: 0 });
+    await component.carrega();
+    expect(container.querySelector('[role="status"]').textContent).toBe('2 quaderns carregats.');
+
+    container.querySelector('button').click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(memoriaCau.obte).toHaveBeenLastCalledWith(
+      'dashboard',
+      expect.any(Function),
+      { forca: true },
+    );
+  });
+
+  it('restaura la llista, l’ordre i el scroll des de la memòria cau sense consultar', async () => {
+    const quaderns = [
+      fitxa('1', 'Anna', 'Informàtica'),
+      fitxa('2', 'Bernat', 'Informàtica'),
+    ];
+    const memoriaCau = {
+      llegeix: jest.fn(() => ({ dades: quaderns, minuts: 3 })),
+    };
+    component = new Dashboard({ document, datasource, detallQuadern, memoriaCau });
+    const estat = {
+      scroll: 140,
+      ordre: { 'Informàtica\nObert': { criteri: 'alumne', descendent: true } },
+    };
+
+    expect(component.restaura(container, estat)).toBe(true);
+
+    expect(datasource.llistaQuaderns).not.toHaveBeenCalled();
+    expect([...container.querySelectorAll('tbody button')].map(button => button.textContent)).toEqual(['Bernat', 'Anna']);
+    expect(container.querySelector('[role="status"]').textContent).toBe('2 quaderns carregats fa 3 min');
+    expect(container.scrollTop).toBe(140);
+    expect(component.scrollLlista).toBe(140);
+
+    memoriaCau.llegeix.mockReturnValue(null);
+    expect(component.restaura(container, estat)).toBe(false);
+  });
+
+  it('«Actualitza els quaderns» interromp una càrrega en curs i la resposta antiga no substitueix la nova', async () => {
+    let resoldreVella;
+    datasource.llistaQuaderns
+      .mockReturnValueOnce(new Promise(done => { resoldreVella = done; }))
+      .mockResolvedValueOnce([fitxa('2', 'Nova', 'Informàtica')]);
+    const vella = component.render(container);
+    expect(container.querySelector('button').disabled).toBe(true);
+
+    const nova = component.carrega({ forca: true });
+    expect(datasource.llistaQuaderns).toHaveBeenCalledTimes(2);
+    await nova;
+    expect(container.querySelector('tbody button').textContent).toBe('Nova');
+    expect(container.querySelector('button').disabled).toBe(false);
+
+    resoldreVella([fitxa('1', 'Vella', 'Informàtica')]);
+    await vella;
+    expect(container.querySelector('tbody button').textContent).toBe('Nova');
+    expect(container.querySelector('[role="status"]').textContent).toBe('1 quadern carregat.');
   });
 });

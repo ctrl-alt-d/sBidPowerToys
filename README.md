@@ -28,6 +28,10 @@ quadern: qui va al dia, qui s'ha encallat i què tens pendent de validar.
   pendent i vermell si ja ha passat la data.
 - ⚠️ **Avisos** quan hi ha informes mensuals endarrerits.
 - 🔀 **Ordenació** per alumne, progrés o dies no informats.
+- ⚡ **Cache de 10 minuts** al navegador: en reobrir es restaura l'última vista
+  (fins i tot la fitxa d'un alumne) i es mostra l'antiguitat de les dades
+  («fa 4 min»). El botó **Recarrega tot** descarta la cau i torna a consultar
+  totes les dades.
 
 ### La fitxa de cada alumne
 
@@ -58,6 +62,9 @@ buscar les versions noves automàticament.
 1. Inicia sessió a sBid com sempre.
 2. Prem el botó **sBidPowerToys** de la part superior de la pàgina.
 3. Espera que es carreguin els quaderns: si en tens molts, pot trigar una mica.
+   Les dades es guarden 10 minuts al navegador; si has d'obtenir-les de nou
+   abans, prem **Recarrega tot** a la capçalera. En tancar sessió o detectar la
+   pàgina d'inici de sessió, la cau es neteja.
 
 **El botó està desactivat?** Cal que iniciïs sessió a sBid.
 **No apareix?** Comprova que Tampermonkey i l'script estiguin activats i repassa

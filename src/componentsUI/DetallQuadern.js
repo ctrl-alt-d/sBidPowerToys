@@ -1,3 +1,4 @@
+import { clauQuadern } from '../datasources/MemoriaCau.js';
 import { BlocHores } from './BlocHores.js';
 
 /** Camps de la capçalera de sBid que la fitxa ja mostra en un lloc propi. */
@@ -5,17 +6,20 @@ const CAMPS_DESTACATS = new Set([
   'Alumne/a', 'Estudi', 'Estat Quadern', "Hores curriculars de l'estada a l'empresa", 'Exempció',
 ]);
 
+const AJUDA_ANTIGUITAT = 'Les dades es reconsultaran passats 10 min o abans amb «Actualitza» o «Recarrega tot».';
+
 /**
  * Mostra la fitxa d'un quadern: capçalera amb l'alumne, hores i acords al
  * costat de l'agenda, i la resta de dades de sBid al final.
  */
 export class DetallQuadern {
-  constructor({ document, datasource, agendaCalendari = null, blocHores, logger } = {}) {
+  constructor({ document, datasource, agendaCalendari = null, blocHores, logger, memoriaCau = null } = {}) {
     this.document = document;
     this.datasource = datasource;
     this.agendaCalendari = agendaCalendari;
     this.blocHores = blocHores ?? new BlocHores({ document });
     this.logger = logger;
+    this.memoriaCau = memoriaCau;
     this.root = null;
     this.consulta = 0;
   }
@@ -106,10 +110,24 @@ export class DetallQuadern {
     this.status.textContent = 'Carregant les dades del quadern…';
     try {
       const programa = String(this.acord.programa ?? '').trim() || null;
-      const quadern = await this.datasource.consultaQuadern(this.acord.quadern_id, programa);
+      let resultat;
+      if (this.memoriaCau) {
+        resultat = await this.memoriaCau.obte(
+          clauQuadern(this.acord.quadern_id),
+          () => this.datasource.consultaQuadern(this.acord.quadern_id, programa),
+        );
+      } else {
+        resultat = {
+          dades: await this.datasource.consultaQuadern(this.acord.quadern_id, programa),
+          minuts: 0,
+        };
+      }
       if (consulta !== this.consulta) return;
-      this.mostraQuadern(quadern);
-      this.status.textContent = 'Quadern carregat.';
+      this.mostraQuadern(resultat.dades);
+      this.status.textContent = resultat.minuts > 0
+        ? `Carregat fa ${resultat.minuts} min`
+        : 'Quadern carregat.';
+      this.status.title = AJUDA_ANTIGUITAT;
     } catch (error) {
       if (consulta !== this.consulta) return;
       this.status.textContent = '';

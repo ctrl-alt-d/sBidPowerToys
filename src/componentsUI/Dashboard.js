@@ -1,4 +1,5 @@
 import { dataCurta } from '../dates.js';
+import { CLAU_DASHBOARD } from '../datasources/MemoriaCau.js';
 import { BlocHores } from './BlocHores.js';
 import { InformesMensuals } from './InformesMensuals.js';
 
@@ -10,12 +11,17 @@ const COLUMNES = [
   ['noInformats', 'Dies no informats'],
 ];
 
+const AJUDA_ANTIGUITAT = 'Les dades es reconsultaran passats 10 min o abans amb «Actualitza» o «Recarrega tot».';
+
 /**
  * Mostra els quaderns agrupats per estat i estudi. Cada taula s'ordena pel
  * seu compte en clicar les capçaleres d'Alumne, Progrés o Dies no informats.
  */
 export class Dashboard {
-  constructor({ document, datasource, detallQuadern, agenda = null, informes = null, blocHores, informesMensuals, logger } = {}) {
+  constructor({
+    document, datasource, detallQuadern, agenda = null, informes = null,
+    blocHores, informesMensuals, logger, memoriaCau = null, onCanviaVista = () => {},
+  } = {}) {
     this.document = document;
     this.datasource = datasource;
     this.detallQuadern = detallQuadern;
@@ -24,6 +30,8 @@ export class Dashboard {
     this.blocHores = blocHores ?? new BlocHores({ document });
     this.informesMensuals = informesMensuals ?? new InformesMensuals({ document });
     this.logger = logger;
+    this.memoriaCau = memoriaCau;
+    this.onCanviaVista = onCanviaVista;
     this.ordreTaules = new Map();
     this.grups = [];
     this.botoDe = new Map();
@@ -31,6 +39,7 @@ export class Dashboard {
     this.root = null;
     this.container = null;
     this.carregant = false;
+    this.consulta = 0;
     this.ordre = [];
     this.scrollLlista = 0;
     this.peticionsResumDies = new Map();
@@ -38,47 +47,125 @@ export class Dashboard {
     this.codisAcords = new Map();
   }
 
-  render(container) {
-    this.detallQuadern.desmunta();
-    if (!this.root) {
-      this.root = this.document.createElement('section');
-      this.root.className = 'sbid-powertoys-dashboard';
-      this.root.setAttribute('aria-label', 'Dashboard');
-      this.root.innerHTML = `
-        <h3>Dashboard</h3>
-        <p class="sbid-powertoys-dashboard__intro">Quaderns dels acords del curs actual i dels cursos adjacents. Clica l’alumne per veure el quadern.</p>
-        <button class="sbid-powertoys-button sbid-powertoys-button--primary" type="button">Actualitza els quaderns</button>
-        <div class="sbid-powertoys-dashboard__carrega" hidden>
-          <div class="sbid-powertoys-dashboard__progres-info">
-            <span class="sbid-powertoys-dashboard__progres-label">Cercant els quaderns disponibles…</span>
-            <span class="sbid-powertoys-dashboard__progres-comptador" aria-hidden="true"></span>
-          </div>
-          <div class="sbid-powertoys-dashboard__progres sbid-powertoys-progress" role="progressbar" aria-label="Progrés de càrrega dels quaderns" aria-valuetext="Cercant els quaderns disponibles">
-            <div class="sbid-powertoys-progress__bar sbid-powertoys-progress__bar--striped"></div>
-          </div>
+  /** Crea l'estructura del Dashboard una sola vegada. */
+  asseguraRoot() {
+    if (this.root) return;
+    this.root = this.document.createElement('section');
+    this.root.className = 'sbid-powertoys-dashboard';
+    this.root.setAttribute('aria-label', 'Dashboard');
+    this.root.innerHTML = `
+      <h3>Dashboard</h3>
+      <p class="sbid-powertoys-dashboard__intro">Quaderns dels acords del curs actual i dels cursos adjacents. Clica l’alumne per veure el quadern.</p>
+      <button class="sbid-powertoys-button sbid-powertoys-button--primary" type="button">Actualitza els quaderns</button>
+      <div class="sbid-powertoys-dashboard__carrega" hidden>
+        <div class="sbid-powertoys-dashboard__progres-info">
+          <span class="sbid-powertoys-dashboard__progres-label">Cercant els quaderns disponibles…</span>
+          <span class="sbid-powertoys-dashboard__progres-comptador" aria-hidden="true"></span>
         </div>
-        <p class="sbid-powertoys-status" role="status" aria-live="polite"></p>
-        <p class="sbid-powertoys-dashboard__error sbid-powertoys-error" role="alert"></p>
-        <div class="sbid-powertoys-dashboard__resultats"></div>
-      `;
-      this.refreshButton = this.root.querySelector('button');
-      this.loadingProgress = this.root.querySelector('.sbid-powertoys-dashboard__carrega');
-      this.progress = this.root.querySelector('.sbid-powertoys-dashboard__progres');
-      this.progressBar = this.progress.querySelector('.sbid-powertoys-progress__bar');
-      this.progressLabel = this.root.querySelector('.sbid-powertoys-dashboard__progres-label');
-      this.progressCount = this.root.querySelector('.sbid-powertoys-dashboard__progres-comptador');
-      this.status = this.root.querySelector('[role="status"]');
-      this.error = this.root.querySelector('[role="alert"]');
-      this.results = this.root.querySelector('.sbid-powertoys-dashboard__resultats');
-      this.refreshButton.addEventListener('click', () => this.carrega());
-    }
-    this.container = container;
-    container.replaceChildren(this.root);
-    return this.carrega();
+        <div class="sbid-powertoys-dashboard__progres sbid-powertoys-progress" role="progressbar" aria-label="Progrés de càrrega dels quaderns" aria-valuetext="Cercant els quaderns disponibles">
+          <div class="sbid-powertoys-progress__bar sbid-powertoys-progress__bar--striped"></div>
+        </div>
+      </div>
+      <p class="sbid-powertoys-status" role="status" aria-live="polite"></p>
+      <p class="sbid-powertoys-dashboard__error sbid-powertoys-error" role="alert"></p>
+      <div class="sbid-powertoys-dashboard__resultats"></div>
+    `;
+    this.refreshButton = this.root.querySelector('button');
+    this.loadingProgress = this.root.querySelector('.sbid-powertoys-dashboard__carrega');
+    this.progress = this.root.querySelector('.sbid-powertoys-dashboard__progres');
+    this.progressBar = this.progress.querySelector('.sbid-powertoys-progress__bar');
+    this.progressLabel = this.root.querySelector('.sbid-powertoys-dashboard__progres-label');
+    this.progressCount = this.root.querySelector('.sbid-powertoys-dashboard__progres-comptador');
+    this.status = this.root.querySelector('[role="status"]');
+    this.error = this.root.querySelector('[role="alert"]');
+    this.results = this.root.querySelector('.sbid-powertoys-dashboard__resultats');
+    this.refreshButton.addEventListener('click', () => this.carrega({ forca: true }));
   }
 
-  async carrega() {
-    if (this.carregant) return;
+  render(container, { forca = false } = {}) {
+    this.detallQuadern.desmunta();
+    this.asseguraRoot();
+    this.container = container;
+    container.replaceChildren(this.root);
+    return this.carrega({ forca });
+  }
+
+  /**
+   * Restaura el Dashboard des de la memòria cau sense cap consulta. Retorna
+   * `false` si la llista no hi és o està caducada.
+   */
+  restaura(container, estat = {}) {
+    const entrada = this.memoriaCau?.llegeix?.(CLAU_DASHBOARD);
+    if (!entrada || !Array.isArray(entrada.dades)) return false;
+    this.consulta += 1;
+    this.detallQuadern.desmunta();
+    this.asseguraRoot();
+    this.container = container;
+    container.replaceChildren(this.root);
+    this.carregant = false;
+    this.refreshButton.disabled = false;
+    this.loadingProgress.hidden = true;
+    this.results.setAttribute('aria-busy', 'false');
+    this.results.replaceChildren();
+    this.error.textContent = '';
+    this.recuperaOrdre(estat.ordre);
+    this.mostraQuaderns(entrada.dades);
+    this.status.textContent = this.textEstat(entrada.dades, entrada.minuts);
+    this.status.title = AJUDA_ANTIGUITAT;
+    const scroll = Number.isFinite(estat.scroll) ? estat.scroll : 0;
+    this.scrollLlista = scroll;
+    container.scrollTop = scroll;
+    return true;
+  }
+
+  /** Recupera l'ordre desat de cada taula, ignorant entrades invàlides. */
+  recuperaOrdre(ordre) {
+    this.ordreTaules = new Map();
+    if (!ordre || typeof ordre !== 'object' || Array.isArray(ordre)) return;
+    for (const [clau, valor] of Object.entries(ordre)) {
+      if (!valor || typeof valor !== 'object') continue;
+      if (!['alumne', 'progres', 'noInformats'].includes(valor.criteri)) continue;
+      this.ordreTaules.set(clau, {
+        criteri: valor.criteri,
+        descendent: Boolean(valor.descendent),
+      });
+    }
+  }
+
+  /** Ordre actual de cada taula en forma desable a l'estat de navegació. */
+  ordreDesat() {
+    return Object.fromEntries([...this.ordreTaules].map(([clau, ordre]) => [
+      clau,
+      { criteri: ordre.criteri, descendent: Boolean(ordre.descendent) },
+    ]));
+  }
+
+  /** Text de l'estat amb l'etiqueta d'antiguitat quan les dades són de la cau. */
+  textEstat(quaderns, minuts = 0) {
+    const edat = Number.isFinite(minuts) && minuts > 0 ? ` fa ${minuts} min` : '';
+    if (quaderns.length === 0) {
+      return edat ? `No s’ha trobat cap quadern (${edat.trim()}).` : 'No s’ha trobat cap quadern.';
+    }
+    const base = quaderns.length === 1 ? '1 quadern carregat' : `${quaderns.length} quaderns carregats`;
+    return edat ? `${base}${edat}` : `${base}.`;
+  }
+
+  /** Obté la llista de quaderns de la cau o del datasource. */
+  async obteQuaderns(forca, onProgress) {
+    if (!this.memoriaCau) {
+      return { quaderns: await this.datasource.llistaQuaderns(onProgress), minuts: 0 };
+    }
+    const { dades, minuts } = await this.memoriaCau.obte(
+      CLAU_DASHBOARD,
+      () => this.datasource.llistaQuaderns(onProgress, { forca }),
+      { forca },
+    );
+    return { quaderns: dades, minuts };
+  }
+
+  async carrega({ forca = false } = {}) {
+    if (this.carregant && !forca) return;
+    const consulta = ++this.consulta;
     this.carregant = true;
     this.refreshButton.disabled = true;
     this.results.setAttribute('aria-busy', 'true');
@@ -87,19 +174,25 @@ export class Dashboard {
     this.status.textContent = '';
     this.iniciaProgres();
     try {
-      const quaderns = await this.datasource.llistaQuaderns(progres => this.actualitzaProgres(progres));
+      const { quaderns, minuts } = await this.obteQuaderns(forca, progres => {
+        if (consulta === this.consulta) this.actualitzaProgres(progres);
+      });
+      if (consulta !== this.consulta) return;
       this.mostraQuaderns(quaderns);
-      this.status.textContent = quaderns.length === 0 ? 'No s’ha trobat cap quadern.'
-        : quaderns.length === 1 ? '1 quadern carregat.' : `${quaderns.length} quaderns carregats.`;
+      this.status.textContent = this.textEstat(quaderns, minuts);
+      this.status.title = AJUDA_ANTIGUITAT;
     } catch (error) {
+      if (consulta !== this.consulta) return;
       this.status.textContent = '';
       this.error.textContent = `No s’han pogut carregar els quaderns. ${error?.message || 'Comprova la connexió i la sessió de sBid.'} Pots tornar-ho a intentar amb «Actualitza els quaderns».`;
       this.logger?.error('Error en carregar el Dashboard', error);
     } finally {
-      this.loadingProgress.hidden = true;
-      this.carregant = false;
-      this.refreshButton.disabled = false;
-      this.results.setAttribute('aria-busy', 'false');
+      if (consulta === this.consulta) {
+        this.loadingProgress.hidden = true;
+        this.carregant = false;
+        this.refreshButton.disabled = false;
+        this.results.setAttribute('aria-busy', 'false');
+      }
     }
   }
 
@@ -306,6 +399,11 @@ export class Dashboard {
     }
   }
 
+  /** Quadern carregat a la llista pel seu ID, o null si no hi és. */
+  quadernPerId(quadernId) {
+    return this.ordre.find(quadern => String(quadern.quadern_id) === String(quadernId)) ?? null;
+  }
+
   /** Obre la fitxa d'un quadern i permet passar als alumnes veïns de la llista. */
   obreQuadern(quadern, enfoca = 'torna') {
     const index = this.ordre.indexOf(quadern);
@@ -317,6 +415,7 @@ export class Dashboard {
       this.container.replaceChildren(this.root);
       this.botoDe.get(quadern)?.focus({ preventScroll: true });
       this.container.scrollTop = this.scrollLlista;
+      this.onCanviaVista?.();
     }, {
       textTorna: '← Torna a la llista de quaderns',
       navegacio: {
@@ -325,6 +424,7 @@ export class Dashboard {
       },
       enfoca,
     });
+    this.onCanviaVista?.();
   }
 
   /**

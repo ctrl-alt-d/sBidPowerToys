@@ -127,4 +127,76 @@ describe('OptionsBanner', () => {
 
     expect(overlay.hidden).toBe(true);
   });
+
+  it('afegeix el botó «Recarrega tot» abans de la creu i el desactiva mentre carrega', async () => {
+    let resoldre;
+    const onRecarregaTot = jest.fn(() => new Promise(done => { resoldre = done; }));
+    const onDashboard = jest.fn();
+    const banner = new OptionsBanner({ document, onRecarregaTot, onDashboard });
+    banner.render();
+
+    const reload = banner.overlay.querySelector('[data-action="recarrega-tot"]');
+    expect(reload).toBe(banner.reloadButton);
+    expect(reload.textContent).toContain('Recarrega tot');
+    expect(reload.getAttribute('aria-label')).toBe('Recarrega tot');
+    expect(reload.title).toBe('Torna a consultar totes les dades i descarta tot el que hi ha desat al navegador');
+    expect(reload.nextElementSibling).toBe(banner.closeButton);
+    expect(banner.root.querySelector('style').textContent).toContain('.sbid-powertoys-options__reload');
+    expect(banner.root.querySelector('style').textContent).toContain('.sbid-powertoys-options__reload-text');
+
+    reload.click();
+    expect(onRecarregaTot).toHaveBeenCalledTimes(1);
+    expect(reload.disabled).toBe(true);
+    onDashboard.mockClear();
+
+    resoldre();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(reload.disabled).toBe(false);
+    expect(onDashboard).toHaveBeenCalledWith(banner.content, { forca: true });
+  });
+
+  it('en obrir restaura la vista desada en lloc del Dashboard', () => {
+    const estatDesat = { vista: 'acords', scroll: 30, ordre: {} };
+    const estatNavegacio = { recupera: jest.fn(() => estatDesat), esborra: jest.fn() };
+    const onDashboard = jest.fn();
+    const onListAgreements = jest.fn();
+    const banner = new OptionsBanner({ document, estatNavegacio, onDashboard, onListAgreements });
+    banner.render();
+
+    banner.openOverlay();
+
+    expect(onListAgreements).toHaveBeenCalledTimes(1);
+    expect(onListAgreements).toHaveBeenCalledWith(banner.content, { restauracio: estatDesat });
+    expect(onDashboard).not.toHaveBeenCalled();
+    expect(banner.agreementsButton.getAttribute('aria-pressed')).toBe('true');
+    expect(banner.dashboardButton.getAttribute('aria-pressed')).toBe('false');
+    expect(estatNavegacio.esborra).not.toHaveBeenCalled();
+  });
+
+  it('si no es pot restaurar l’estat esborra el desat i torna al Dashboard', () => {
+    const estatNavegacio = { recupera: jest.fn(() => ({ vista: 'quadern', quadernId: '456', vistesOrigen: ['dashboard'] })), esborra: jest.fn() };
+    const onRestaurar = jest.fn(() => false);
+    const onDashboard = jest.fn();
+    const banner = new OptionsBanner({ document, estatNavegacio, onRestaurar, onDashboard });
+    banner.render();
+
+    banner.openOverlay();
+
+    expect(onRestaurar).toHaveBeenCalledTimes(1);
+    expect(estatNavegacio.esborra).toHaveBeenCalledTimes(1);
+    expect(onDashboard).toHaveBeenCalledTimes(1);
+    expect(onDashboard).toHaveBeenCalledWith(banner.content);
+  });
+
+  it('en detectar el login esborra la cau i l’estat de navegació', () => {
+    document.body.insertAdjacentHTML('afterbegin', '<form id="loginForm"></form>');
+    const memoriaCau = { esborraTot: jest.fn() };
+    const estatNavegacio = { esborra: jest.fn() };
+    const banner = new OptionsBanner({ document, memoriaCau, estatNavegacio });
+
+    banner.render();
+
+    expect(memoriaCau.esborraTot).toHaveBeenCalled();
+    expect(estatNavegacio.esborra).toHaveBeenCalled();
+  });
 });

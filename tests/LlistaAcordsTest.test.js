@@ -146,4 +146,36 @@ describe('LlistaAcordsTest', () => {
     expect(container.querySelector('tbody tr').cells[11].title).toContain('no té cap quadern');
     expect(detallQuadern.render).not.toHaveBeenCalled();
   });
+
+  it('mostra l’antiguitat de la cau i «Actualitza els acords» força la consulta', async () => {
+    const memoriaCau = {
+      obte: jest.fn().mockResolvedValue({ dades: [acord], deCau: true, minuts: 2 }),
+    };
+    component = new LlistaAcordsTest({ document, datasource, memoriaCau });
+    await component.render(container);
+    expect(memoriaCau.obte).toHaveBeenCalledWith('acords', expect.any(Function), { forca: false });
+    const status = container.querySelector('[role="status"]');
+    expect(status.textContent).toBe('1 acord carregat fa 2 min');
+    expect(status.title).toBe('Les dades es reconsultaran passats 10 min o abans amb «Actualitza» o «Recarrega tot».');
+
+    container.querySelector('button').click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(memoriaCau.obte).toHaveBeenLastCalledWith('acords', expect.any(Function), { forca: true });
+  });
+
+  it('restaura la llista, l’antiguitat i el scroll des de la cau sense consultar', () => {
+    const memoriaCau = {
+      llegeix: jest.fn(() => ({ dades: [acord], minuts: 5 })),
+    };
+    component = new LlistaAcordsTest({ document, datasource, memoriaCau });
+    expect(component.restaura(container, { scroll: 50 })).toBe(true);
+    expect(datasource.acordsActualsIAdjacents).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="status"]').textContent).toBe('1 acord carregat fa 5 min');
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(container.scrollTop).toBe(50);
+    expect(component.acordPerQuadern('456')).toBe(acord);
+
+    memoriaCau.llegeix.mockReturnValue(null);
+    expect(component.restaura(container, {})).toBe(false);
+  });
 });

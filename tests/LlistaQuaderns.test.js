@@ -50,4 +50,23 @@ describe('LlistaQuaderns', () => {
       { carregats: 0, total: 2 }, { carregats: 1, total: 2 },
     ]);
   });
+
+  it('fa servir la memòria cau per als acords i per a cada fitxa i propaga forca', async () => {
+    const memoriaCau = {
+      obte: jest.fn(async (clau) => (clau === 'acords'
+        ? { dades: [{ quadern_id: '123', programa: '547' }], deCau: true, minuts: 0 }
+        : { dades: { quadern_id: '123', programa: '547' }, deCau: true, minuts: 0 })),
+    };
+    const ambCau = new LlistaQuaderns({ acordsDatasource, quadernsDatasource, memoriaCau });
+
+    expect(await ambCau.llistaQuaderns()).toEqual([{ quadern_id: '123', programa: '547' }]);
+    expect(acordsDatasource.acordsActualsIAdjacents).not.toHaveBeenCalled();
+    expect(quadernsDatasource.consultaQuadern).not.toHaveBeenCalled();
+    expect(memoriaCau.obte.mock.calls.map(([clau]) => clau)).toEqual(['acords', 'quadern:123']);
+    expect(memoriaCau.obte.mock.calls[0][2]).toEqual({ forca: false });
+
+    await ambCau.llistaQuaderns(() => {}, { forca: true });
+    expect(memoriaCau.obte.mock.calls.slice(-2).map(([, , opcions]) => opcions))
+      .toEqual([{ forca: true }, { forca: true }]);
+  });
 });
