@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         sBid PowerToys
 // @namespace    https://github.com/ctrl-alt-d/sBidPowerToys
-// @version      0.3.1
+// @version      0.3.2
 // @description  Millores d'interfície per a la plataforma sBid
 // @author       ctrl-alt-d
 // @license      MIT
