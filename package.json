@@ -1,6 +1,6 @@
 {
   "name": "sbid-powertoys",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Millores d'interfície per a la plataforma sBid.",
   "private": true,
   "scripts": {
