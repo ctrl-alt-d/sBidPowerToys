@@ -202,4 +202,62 @@ describe('PowerToysController', () => {
     const controller = new PowerToysController({ document, dashboard });
     expect(controller.nomsAlumnes()).toEqual(['Anna Exemple']);
   });
+
+  it('desa la cerca de la vista activa a l’estat de navegació', async () => {
+    const acordsDatasource = { acordsActualsIAdjacents: jest.fn().mockResolvedValue([]) };
+    const controller = new PowerToysController({ document, acordsDatasource });
+    controller.initialize();
+    controller.optionsBanner.openButton.click();
+    await espera();
+
+    controller.dashboard.searchInput.value = 'anna';
+    expect(controller.estatActual().cerca).toBe('anna');
+
+    controller.optionsBanner.agreementsButton.click();
+    await espera();
+    expect(controller.estatActual().cerca).toBe('');
+    controller.llistaAcordsTest.searchInput.value = 'pere';
+    expect(controller.estatActual().cerca).toBe('pere');
+  });
+
+  it('restaura la cerca desada en reobrir l’overlay sense consultar res', async () => {
+    const acordsDatasource = { acordsActualsIAdjacents: jest.fn().mockResolvedValue([]) };
+    const primer = new PowerToysController({ document, acordsDatasource });
+    primer.initialize();
+    primer.optionsBanner.openButton.click();
+    await espera();
+    primer.dashboard.searchInput.value = 'anna';
+    primer.dashboard.aplicaCerca({ interaccio: true });
+    primer.optionsBanner.closeButton.click();
+
+    const acordsSegon = { acordsActualsIAdjacents: jest.fn().mockResolvedValue([]) };
+    const segon = new PowerToysController({ document, acordsDatasource: acordsSegon });
+    segon.initialize();
+    segon.optionsBanner.openButton.click();
+    await espera();
+
+    expect(acordsSegon.acordsActualsIAdjacents).not.toHaveBeenCalled();
+    expect(segon.dashboard.searchInput.value).toBe('anna');
+    expect(segon.dashboard.ordre).toEqual([]);
+    expect(segon.optionsBanner.content.querySelector('.sbid-powertoys-cerca__input').value).toBe('anna');
+  });
+
+  it('«Recarrega tot» buida les cerques de les dues vistes', async () => {
+    const acordsDatasource = { acordsActualsIAdjacents: jest.fn().mockResolvedValue([]) };
+    const controller = new PowerToysController({ document, acordsDatasource });
+    controller.initialize();
+    controller.optionsBanner.openButton.click();
+    await espera();
+    controller.dashboard.searchInput.value = 'anna';
+    controller.optionsBanner.agreementsButton.click();
+    await espera();
+    controller.llistaAcordsTest.searchInput.value = 'pere';
+
+    controller.optionsBanner.reloadButton.click();
+    await espera();
+
+    expect(controller.dashboard.searchInput.value).toBe('');
+    expect(controller.llistaAcordsTest.searchInput.value).toBe('');
+    expect(localStorage.getItem('sbid-powertoys:v1:navegacio:anonim')).toBeNull();
+  });
 });

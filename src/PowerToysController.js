@@ -106,6 +106,9 @@ export class PowerToysController {
             ? (this.llistaAcordsTest?.scrollLlista ?? 0)
             : (this.dashboard?.scrollLlista ?? 0),
           ordre: origen === 'dashboard' ? (this.dashboard?.ordreDesat?.() ?? {}) : {},
+          cerca: origen === 'acords'
+            ? (this.llistaAcordsTest?.searchInput?.value ?? '')
+            : (this.dashboard?.searchInput?.value ?? ''),
         };
       }
     }
@@ -116,6 +119,7 @@ export class PowerToysController {
         vistesOrigen: [],
         scroll,
         ordre: {},
+        cerca: this.llistaAcordsTest?.searchInput?.value ?? '',
       };
     }
     return {
@@ -124,6 +128,7 @@ export class PowerToysController {
       vistesOrigen: [],
       scroll,
       ordre: this.dashboard?.ordreDesat?.() ?? {},
+      cerca: this.dashboard?.searchInput?.value ?? '',
     };
   }
 
@@ -178,6 +183,9 @@ export class PowerToysController {
   recarregaTot() {
     this.memoriaCau?.esborraTot?.();
     this.estatNavegacio?.esborra?.();
+    // La cerca es buida també, sense desar res a mig procés.
+    this.dashboard?.netejaCerca?.({ desa: false });
+    this.llistaAcordsTest?.netejaCerca?.({ desa: false });
     this.vistaBase = 'dashboard';
   }
 

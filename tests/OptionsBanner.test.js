@@ -188,6 +188,28 @@ describe('OptionsBanner', () => {
     expect(onDashboard).toHaveBeenCalledWith(banner.content);
   });
 
+  it('el focus trap ignora els elements amagats, com el botó de netejar de la cerca', () => {
+    const banner = new OptionsBanner({ document });
+    banner.render();
+    banner.openOverlay();
+    const visible = document.createElement('button');
+    visible.type = 'button';
+    visible.textContent = 'Visible';
+    const ocult = document.createElement('button');
+    ocult.type = 'button';
+    ocult.hidden = true;
+    ocult.textContent = 'Ocult';
+    banner.content.append(visible, ocult);
+
+    visible.focus();
+    visible.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(banner.dashboardButton);
+
+    banner.dashboardButton.focus();
+    banner.dashboardButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
+    expect(document.activeElement).toBe(visible);
+  });
+
   it('en detectar el login esborra la cau i l’estat de navegació', () => {
     document.body.insertAdjacentHTML('afterbegin', '<form id="loginForm"></form>');
     const memoriaCau = { esborraTot: jest.fn() };
