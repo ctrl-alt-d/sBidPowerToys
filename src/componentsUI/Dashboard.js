@@ -1,4 +1,5 @@
 import { dataCurta } from '../dates.js';
+import { coincideixAlumne, normalitzaCerca, termesCerca } from '../cerca.js';
 import { CLAU_DASHBOARD } from '../datasources/MemoriaCau.js';
 import { BlocHores } from './BlocHores.js';
 import { InformesMensuals } from './InformesMensuals.js';
@@ -41,6 +42,12 @@ export class Dashboard {
     this.carregant = false;
     this.consulta = 0;
     this.ordre = [];
+    this.ordreNavegable = [];
+    this.seccionsEstudi = [];
+    this.searchInput = null;
+    this.searchClear = null;
+    this.searchSummary = null;
+    this.searchTimer = null;
     this.scrollLlista = 0;
     this.peticionsResumDies = new Map();
     this.periodes = new Map();
@@ -56,7 +63,16 @@ export class Dashboard {
     this.root.innerHTML = `
       <h3>Dashboard</h3>
       <p class="sbid-powertoys-dashboard__intro">Quaderns dels acords del curs actual i dels cursos adjacents. Clica l’alumne per veure el quadern.</p>
-      <button class="sbid-powertoys-button sbid-powertoys-button--primary" type="button">Actualitza els quaderns</button>
+      <div class="sbid-powertoys-dashboard__accions">
+        <button class="sbid-powertoys-button sbid-powertoys-button--primary" type="button">Actualitza els quaderns</button>
+        <div class="sbid-powertoys-cerca" role="search" aria-labelledby="sbid-powertoys-dashboard-cerca-etiqueta">
+          <label class="sbid-powertoys-cerca__label" id="sbid-powertoys-dashboard-cerca-etiqueta" for="sbid-powertoys-dashboard-cerca-input">Cerca un alumne</label>
+          <div class="sbid-powertoys-cerca__controls">
+            <input class="sbid-powertoys-cerca__input" id="sbid-powertoys-dashboard-cerca-input" type="search" placeholder="Nom o cognoms de l’alumne" title="Escriu una part del nom o dels cognoms. La cerca no distingeix majúscules ni accents." maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-controls="sbid-powertoys-dashboard-resultats">
+            <button class="sbid-powertoys-button sbid-powertoys-button--outline-secondary sbid-powertoys-cerca__neteja" type="button" aria-label="Neteja la cerca" title="Neteja la cerca i mostra tots els resultats" hidden>Neteja</button>
+          </div>
+        </div>
+      </div>
       <div class="sbid-powertoys-dashboard__carrega" hidden>
         <div class="sbid-powertoys-dashboard__progres-info">
           <span class="sbid-powertoys-dashboard__progres-label">Cercant els quaderns disponibles…</span>
@@ -68,7 +84,8 @@ export class Dashboard {
       </div>
       <p class="sbid-powertoys-status" role="status" aria-live="polite"></p>
       <p class="sbid-powertoys-dashboard__error sbid-powertoys-error" role="alert"></p>
-      <div class="sbid-powertoys-dashboard__resultats"></div>
+      <p class="sbid-powertoys-cerca__resum" role="status" aria-live="polite" aria-atomic="true"></p>
+      <div class="sbid-powertoys-dashboard__resultats" id="sbid-powertoys-dashboard-resultats"></div>
     `;
     this.refreshButton = this.root.querySelector('button');
     this.loadingProgress = this.root.querySelector('.sbid-powertoys-dashboard__carrega');
@@ -79,7 +96,29 @@ export class Dashboard {
     this.status = this.root.querySelector('[role="status"]');
     this.error = this.root.querySelector('[role="alert"]');
     this.results = this.root.querySelector('.sbid-powertoys-dashboard__resultats');
+    this.searchBox = this.root.querySelector('.sbid-powertoys-cerca');
+    this.searchInput = this.root.querySelector('.sbid-powertoys-cerca__input');
+    this.searchClear = this.root.querySelector('.sbid-powertoys-cerca__neteja');
+    this.searchSummary = this.root.querySelector('.sbid-powertoys-cerca__resum');
     this.refreshButton.addEventListener('click', () => this.carrega({ forca: true }));
+    this.searchInput.addEventListener('input', () => this.enCanviaCerca());
+    this.searchInput.addEventListener('search', () => this.enCanviaCerca({ immediat: true }));
+    this.searchInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        this.enCanviaCerca({ immediat: true });
+      }
+    });
+    this.searchClear.addEventListener('click', () => this.netejaCerca({ enfocar: true }));
+    this.searchBox.addEventListener('keydown', event => {
+      // Escape neteja la cerca sense tancar l'overlay; amb el camp buit, el
+      // gestor del document tanca l'overlay com sempre.
+      if (event.key === 'Escape' && this.searchInput.value !== '') {
+        event.preventDefault();
+        event.stopPropagation();
+        this.netejaCerca({ enfocar: true });
+      }
+    });
   }
 
   render(container, { forca = false } = {}) {
@@ -108,6 +147,8 @@ export class Dashboard {
     this.results.setAttribute('aria-busy', 'false');
     this.results.replaceChildren();
     this.error.textContent = '';
+    this.searchInput.value = typeof estat.cerca === 'string' ? estat.cerca.slice(0, 200) : '';
+    this.searchClear.hidden = this.searchInput.value === '';
     this.recuperaOrdre(estat.ordre);
     this.mostraQuaderns(entrada.dades);
     this.status.textContent = this.textEstat(entrada.dades, entrada.minuts);
@@ -172,6 +213,7 @@ export class Dashboard {
     this.results.replaceChildren();
     this.error.textContent = '';
     this.status.textContent = '';
+    this.netejaResumCerca({ pendent: true });
     this.iniciaProgres();
     try {
       const { quaderns, minuts } = await this.obteQuaderns(forca, progres => {
@@ -184,6 +226,7 @@ export class Dashboard {
     } catch (error) {
       if (consulta !== this.consulta) return;
       this.status.textContent = '';
+      this.netejaResumCerca();
       this.error.textContent = `No s’han pogut carregar els quaderns. ${error?.message || 'Comprova la connexió i la sessió de sBid.'} Pots tornar-ho a intentar amb «Actualitza els quaderns».`;
       this.logger?.error('Error en carregar el Dashboard', error);
     } finally {
@@ -224,6 +267,7 @@ export class Dashboard {
   mostraQuaderns(quaderns) {
     this.ordre = [];
     this.grups = [];
+    this.seccionsEstudi = [];
     this.botoDe = new Map();
     this.resumDies = new Map();
     this.peticionsResumDies = new Map();
@@ -249,6 +293,7 @@ export class Dashboard {
       studyHeading.className = 'sbid-powertoys-dashboard__study-title';
       studyHeading.textContent = estudi;
       studySection.append(studyHeading);
+      const grupsEstudi = [];
       for (const [estat, grup] of [...estats]
         .sort(([a], [b]) => prioritat(a) - prioritat(b) || ordre.compare(a, b))) {
         const section = this.document.createElement('section');
@@ -266,7 +311,7 @@ export class Dashboard {
         table.setAttribute('aria-label', `Quaderns de ${estudi} · ${estat}`);
         const clauTaula = `${estudi}\n${estat}`;
         if (!this.ordreTaules.has(clauTaula)) this.ordreTaules.set(clauTaula, { criteri: 'alumne', descendent: false });
-        const taula = { body: null, files: [], capcaleres: [], ordre: this.ordreTaules.get(clauTaula) };
+        const taula = { body: null, files: [], capcaleres: [], ordre: this.ordreTaules.get(clauTaula), section };
         const header = table.createTHead().insertRow();
         for (const [clau, label] of columnes) {
           const th = this.document.createElement('th');
@@ -316,17 +361,20 @@ export class Dashboard {
             noInformats.className = 'sbid-powertoys-dashboard__no-informats';
             this.mostraDiesNoInformats(noInformats, quadern);
           }
-          files.push({ quadern, row });
+          files.push({ quadern, row, nomNormalitzat: normalitzaCerca(quadern.dades['Alumne/a']) });
         }
         this.grups.push(taula);
+        grupsEstudi.push(taula);
         this.pintaCapcaleres(taula);
         region.append(table);
         section.append(heading, region);
         studySection.append(section);
       }
+      this.seccionsEstudi.push({ section: studySection, grups: grupsEstudi });
       this.results.append(studySection);
     }
     this.aplicaOrdre();
+    this.aplicaCerca();
   }
 
   /**
@@ -336,6 +384,98 @@ export class Dashboard {
   nomsAlumnes() {
     const noms = new Set(this.ordre.map(quadern => String(quadern.dades['Alumne/a'] ?? '').trim()).filter(Boolean));
     return [...noms].sort(new Intl.Collator('ca', { sensitivity: 'base' }).compare);
+  }
+
+  /** Buida el recompte de la cerca; amb `pendent`, avisa que s'aplicarà en acabar la càrrega. */
+  netejaResumCerca({ pendent = false } = {}) {
+    if (!this.searchSummary) return;
+    this.searchSummary.classList.remove('sbid-powertoys-cerca__resum--buit');
+    const text = this.searchInput?.value.trim() ?? '';
+    this.searchSummary.textContent = pendent && text ? 'La cerca s’aplicarà quan acabi la càrrega.' : '';
+  }
+
+  /** Text del recompte: buit sense cerca ni dades, avís si no hi ha cap coincidència. */
+  actualitzaResumCerca(termes, visibles) {
+    if (!this.searchSummary) return;
+    this.searchSummary.classList.remove('sbid-powertoys-cerca__resum--buit');
+    if (termes.length === 0 || this.ordre.length === 0) {
+      this.searchSummary.textContent = '';
+      return;
+    }
+    if (visibles === 0) {
+      this.searchSummary.classList.add('sbid-powertoys-cerca__resum--buit');
+      const text = String(this.searchInput?.value ?? '').trim();
+      this.searchSummary.textContent = `No s’ha trobat cap alumne que coincideixi amb «${text}». Prova amb un altre nom o neteja la cerca.`;
+      return;
+    }
+    this.searchSummary.textContent = visibles === 1
+      ? '1 quadern coincideix amb la cerca.'
+      : `${visibles} quaderns coincideixen amb la cerca.`;
+  }
+
+  /**
+   * Filtra les files pel nom de l'alumne sense re-renderitzar: només canvia
+   * `hidden` de cada fila i amaga els grups i estudis sense coincidències.
+   */
+  aplicaCerca({ interaccio = false } = {}) {
+    if (!this.root) return;
+    const termes = termesCerca(this.searchInput?.value);
+    let visibles = 0;
+    for (const { files, section } of this.grups) {
+      let recompteGrup = 0;
+      for (const fila of files) {
+        const amagat = termes.length > 0 && !coincideixAlumne(fila.nomNormalitzat, termes);
+        fila.row.hidden = amagat;
+        if (!amagat) recompteGrup += 1;
+      }
+      section.hidden = recompteGrup === 0;
+      visibles += recompteGrup;
+    }
+    for (const { section, grups } of this.seccionsEstudi) {
+      section.hidden = grups.every(grup => grup.section.hidden);
+    }
+    this.actualitzaOrdreNavegable();
+    this.actualitzaResumCerca(termes, visibles);
+    if (interaccio) this.onCanviaVista?.();
+  }
+
+  /** Seqüència de quaderns amb fila visible; és la que navega la fitxa. */
+  actualitzaOrdreNavegable() {
+    this.ordreNavegable = this.grups.flatMap(({ files }) => files
+      .filter(({ row }) => !row.hidden)
+      .map(({ quadern }) => quadern));
+  }
+
+  /** Buida la cerca, torna el filtre inicial i, si cal, el focus al camp. */
+  netejaCerca({ enfocar = false, desa = true } = {}) {
+    if (!this.searchInput) return;
+    if (this.searchTimer) {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = null;
+    }
+    this.searchInput.value = '';
+    this.searchClear.hidden = true;
+    this.aplicaCerca();
+    if (this.searchSummary) this.searchSummary.textContent = 'Es mostren tots els quaderns.';
+    if (enfocar) this.searchInput.focus({ preventScroll: true });
+    if (desa) this.onCanviaVista?.();
+  }
+
+  /** Actualitza el botó de neteja i programa l'aplicació del filtre. */
+  enCanviaCerca({ immediat = false } = {}) {
+    this.searchClear.hidden = this.searchInput.value === '';
+    if (this.searchTimer) {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = null;
+    }
+    if (immediat) {
+      this.aplicaCerca({ interaccio: true });
+      return;
+    }
+    this.searchTimer = setTimeout(() => {
+      this.searchTimer = null;
+      this.aplicaCerca({ interaccio: true });
+    }, 150);
   }
 
   /** Canvia el criteri d'una taula; repetir-lo inverteix el sentit. */
@@ -397,6 +537,7 @@ export class Dashboard {
     if (enfocat?.isConnected && this.root?.contains(enfocat) && this.document.activeElement !== enfocat) {
       enfocat.focus({ preventScroll: true });
     }
+    this.actualitzaOrdreNavegable();
   }
 
   /** Quadern carregat a la llista pel seu ID, o null si no hi és. */
@@ -404,12 +545,19 @@ export class Dashboard {
     return this.ordre.find(quadern => String(quadern.quadern_id) === String(quadernId)) ?? null;
   }
 
-  /** Obre la fitxa d'un quadern i permet passar als alumnes veïns de la llista. */
+  /** Obre la fitxa d'un quadern i permet passar als alumnes veïns visibles de la llista. */
   obreQuadern(quadern, enfoca = 'torna') {
-    const index = this.ordre.indexOf(quadern);
+    // La navegació anterior/següent segueix el filtratge; si el quadern no hi
+    // és (restauració excepcional), es mostra sense veïns.
+    let llista = this.ordreNavegable;
+    let index = llista.indexOf(quadern);
+    if (index === -1) {
+      llista = [quadern];
+      index = 0;
+    }
     const nom = item => item.dades['Alumne/a'] || '—';
-    const anterior = index > 0 ? this.ordre[index - 1] : null;
-    const seguent = index + 1 < this.ordre.length ? this.ordre[index + 1] : null;
+    const anterior = index > 0 ? llista[index - 1] : null;
+    const seguent = index + 1 < llista.length ? llista[index + 1] : null;
     this.detallQuadern.render(this.container, quadern, () => {
       this.detallQuadern.desmunta();
       this.container.replaceChildren(this.root);

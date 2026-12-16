@@ -128,6 +128,13 @@ Les dades es consulten en obrir sBidPowerToys, en prémer «Dashboard» o
 «Actualitza els quaderns», però es reutilitzen les de la memòria cau durant
 10 minuts. Si falla una consulta, es mostra un error i es pot reintentar.
 
+El camp **Cerca un alumne** filtra les taules en viu (debounce de 150 ms) pel
+nom de l'alumne, sense distingir majúscules ni acceptant les paraules en
+qualsevol ordre. Només amaga files i seccions: no re-renderitza ni reconsulta.
+Els grups o estudis sense coincidències s'amagen i, si no en queda cap, es
+mostra un missatge. La navegació anterior/següent de la fitxa segueix només
+els alumnes visibles, i el text es conserva en actualitzar.
+
 ## Memòria cau, restauració i «Recarrega tot»
 
 Les dades de sBid es desen a `localStorage` amb una caducitat de 10 minuts
@@ -143,9 +150,10 @@ reconsultaran passats 10 minuts o abans amb «Actualitza» o «Recarrega tot».
 «Actualitza els quaderns» i «Actualitza els acords» salten la cau de la vista
 actual i et deixen on ets.
 
-També es desa l’estat de navegació (`src/EstatNavegacio.js`, clau
+També es desa l'estat de navegació (`src/EstatNavegacio.js`, clau
 `sbid-powertoys:v1:navegacio:<usuari>`, mateix TTL): vista activa, quadern
-obert i vistes d’origen, posició de scroll i ordre de cada taula. S’actualitza
+obert i vistes d'origen, posició de scroll, ordre de cada taula i el text de
+campa de cerca. S’actualitza
 en canviar de vista, en tancar l’overlay i abans de recarregar o tancar la
 pestanya (`beforeunload`). En reobrir l’overlay es restaura la vista; si és una
 fitxa, es pinta la llista d’origen des de la cau i tot seguit la fitxa. Si
@@ -172,8 +180,10 @@ Serveix per eliminar-los de les traces abans de compartir-les;
 
 El botó secundari «Veure acords» mostra tots els camps dels acords en una
 taula (`src/componentsUI/LlistaAcordsTest.js`). No consulta res fins que
-s’activa; si les dades són a la memòria cau les reutilitza, i «Actualitza els
-acords» en força la consulta i permet reintentar després d’un error.
+s'activa; si les dades són a la memòria cau les reutilitza, i «Actualitza els
+acords» en força la consulta i permet reintentar després d'un error. El mateix
+camp **Cerca un alumne** filtra la taula només pel nom de l'alumne; si cap
+fila coincideix, s'amaga la taula i es mostra un missatge.
 
 ## Datasources
 

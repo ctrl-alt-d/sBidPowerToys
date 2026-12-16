@@ -634,4 +634,202 @@ describe('Dashboard', () => {
     expect(container.querySelector('tbody button').textContent).toBe('Nova');
     expect(container.querySelector('[role="status"]').textContent).toBe('1 quadern carregat.');
   });
+
+  describe('cerca d’alumnes', () => {
+    const escriu = text => {
+      const input = container.querySelector('.sbid-powertoys-cerca__input');
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return input;
+    };
+    const files = () => [...container.querySelectorAll('tbody tr')];
+    const visibles = () => files().filter(row => !row.hidden);
+    const resum = () => container.querySelector('.sbid-powertoys-cerca__resum');
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('ofereix un camp de cerca accessible vinculat als resultats', async () => {
+      datasource.llistaQuaderns.mockResolvedValue([fitxa('1', 'Anna', 'Informàtica')]);
+      await component.render(container);
+
+      const box = container.querySelector('.sbid-powertoys-cerca');
+      expect(box.getAttribute('role')).toBe('search');
+      // El camp queda al costat del botó d'actualitzar, dins la mateixa fila.
+      expect(box.parentElement.classList).toContain('sbid-powertoys-dashboard__accions');
+      expect(box.previousElementSibling.tagName).toBe('BUTTON');
+      expect(box.previousElementSibling.textContent).toBe('Actualitza els quaderns');
+      const input = box.querySelector('input');
+      expect(input.type).toBe('search');
+      expect(box.querySelector('label').getAttribute('for')).toBe(input.id);
+      expect(box.querySelector('label').textContent).toBe('Cerca un alumne');
+      expect(input.getAttribute('aria-controls')).toBe('sbid-powertoys-dashboard-resultats');
+      expect(container.querySelector('#sbid-powertoys-dashboard-resultats')).toBe(component.results);
+      expect(component.searchSummary.getAttribute('role')).toBe('status');
+      expect(box.querySelector('.sbid-powertoys-cerca__neteja').hidden).toBe(true);
+      expect(resum().textContent).toBe('');
+    });
+
+    it('filtra pel nom amb debounce, sense majúscules ni accents, i només pel camp alumne', async () => {
+      datasource.llistaQuaderns.mockResolvedValue([
+        fitxa('1', 'Anna Pérez', 'Informàtica'),
+        fitxa('2', 'Pere Mas', 'Informàtica'),
+        fitxa('3', 'Bernat Soler', 'Administració'),
+      ]);
+      await component.render(container);
+      jest.useFakeTimers();
+      const spy = jest.spyOn(component, 'aplicaCerca');
+
+      escriu('MAS PERE');
+      expect(spy).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(150);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(visibles().map(row => row.cells[0].textContent)).toEqual(['Pere Mas']);
+      expect(resum().textContent).toBe('1 quadern coincideix amb la cerca.');
+      expect(datasource.llistaQuaderns).toHaveBeenCalledTimes(1);
+
+      // Majúscules i accents no compten: «perez» troba «Anna Pérez».
+      escriu('PEREZ');
+      jest.advanceTimersByTime(150);
+      expect(visibles().map(row => row.cells[0].textContent)).toEqual(['Anna Pérez']);
+
+      // L'estudi no és el nom de l'alumne: no ha de rescatar cap fila.
+      escriu('informatica');
+      jest.advanceTimersByTime(150);
+      expect(visibles()).toHaveLength(0);
+      expect(resum().textContent).toContain('No s’ha trobat cap alumne');
+    });
+
+    it('amaga els grups i estudis buits i mostra el missatge com a text', async () => {
+      datasource.llistaQuaderns.mockResolvedValue([
+        fitxa('1', 'Anna', 'Informàtica'),
+        fitxa('2', 'Bernat', 'Administració'),
+      ]);
+      await component.render(container);
+      jest.useFakeTimers();
+      escriu('<img src=x>');
+      jest.advanceTimersByTime(150);
+
+      expect(visibles()).toHaveLength(0);
+      expect(container.querySelectorAll('.sbid-powertoys-dashboard__study')).toHaveLength(2);
+      expect([...container.querySelectorAll('.sbid-powertoys-dashboard__study')].every(section => section.hidden)).toBe(true);
+      expect(resum().textContent).toBe('No s’ha trobat cap alumne que coincideixi amb «<img src=x>». Prova amb un altre nom o neteja la cerca.');
+      expect(resum().classList).toContain('sbid-powertoys-cerca__resum--buit');
+      expect(container.querySelector('.sbid-powertoys-cerca img')).toBeNull();
+      expect(container.querySelector('img')).toBeNull();
+    });
+
+    it('neteja la cerca amb el botó, torna el focus i restaura les files', async () => {
+      datasource.llistaQuaderns.mockResolvedValue([
+        fitxa('1', 'Anna', 'Informàtica'),
+        fitxa('2', 'Bernat', 'Informàtica'),
+      ]);
+      await component.render(container);
+      jest.useFakeTimers();
+      escriu('anna');
+      jest.advanceTimersByTime(150);
+      expect(visibles()).toHaveLength(1);
+
+      const neteja = container.querySelector('.sbid-powertoys-cerca__neteja');
+      expect(neteja.hidden).toBe(false);
+      neteja.click();
+
+      expect(container.querySelector('.sbid-powertoys-cerca__input').value).toBe('');
+      expect(neteja.hidden).toBe(true);
+      expect(visibles()).toHaveLength(2);
+      expect(resum().textContent).toBe('Es mostren tots els quaderns.');
+      expect(document.activeElement).toBe(container.querySelector('.sbid-powertoys-cerca__input'));
+    });
+
+    it('no reconsulta ni re-renderitza en filtrar i conserva l’ordre aplicat', async () => {
+      datasource.llistaQuaderns.mockResolvedValue([
+        fitxa('1', 'Anna', 'Informàtica'),
+        fitxa('2', 'Bernat', 'Informàtica'),
+        fitxa('3', 'Carla', 'Informàtica'),
+      ]);
+      await component.render(container);
+      jest.useFakeTimers();
+      const filaAnna = files()[0];
+      const filaCarla = files()[2];
+
+      escriu('a');
+      jest.advanceTimersByTime(150);
+
+      expect(datasource.llistaQuaderns).toHaveBeenCalledTimes(1);
+      expect(files()[0]).toBe(filaAnna);
+      expect(files()[2]).toBe(filaCarla);
+      expect(visibles()).toHaveLength(3);
+
+      // «a» també coincideix amb tot: provem un filtre real i reordenem.
+      escriu('anna');
+      jest.advanceTimersByTime(150);
+      expect(visibles()).toHaveLength(1);
+      container.querySelector('th[data-ordre="alumne"] button').click();
+      expect(visibles()).toHaveLength(1);
+      expect(files().filter(row => !row.hidden)[0]).toBe(filaAnna);
+      expect(files().find(row => row.cells[0].textContent === 'Bernat').hidden).toBe(true);
+      expect(datasource.llistaQuaderns).toHaveBeenCalledTimes(1);
+    });
+
+    it('navega entre els alumnes visibles quan hi ha un filtre actiu', async () => {
+      datasource.llistaQuaderns.mockResolvedValue([
+        fitxa('1', 'Anna Serra', 'Informàtica'),
+        fitxa('2', 'Anna Puig', 'Informàtica'),
+        fitxa('3', 'Bernat Soler', 'Informàtica'),
+      ]);
+      await component.render(container);
+      jest.useFakeTimers();
+      escriu('anna');
+      jest.advanceTimersByTime(150);
+
+      const botoAnna = [...container.querySelectorAll('tbody button')]
+        .find(button => button.textContent === 'Anna Serra');
+      botoAnna.click();
+
+      expect(detallQuadern.render).toHaveBeenCalledTimes(1);
+      const opcions = detallQuadern.render.mock.calls[0][3];
+      expect(opcions.navegacio.anterior.etiqueta).toBe('Anna Puig');
+      expect(opcions.navegacio.seguent).toBeNull();
+    });
+
+    it('restaura la cerca desada amb l’estat de navegació sense consultar', async () => {
+      const quaderns = [
+        fitxa('1', 'Anna', 'Informàtica'),
+        fitxa('2', 'Bernat', 'Informàtica'),
+      ];
+      const memoriaCau = { llegeix: jest.fn(() => ({ dades: quaderns, minuts: 3 })) };
+      component = new Dashboard({ document, datasource, detallQuadern, memoriaCau });
+
+      expect(component.restaura(container, { scroll: 0, cerca: 'anna' })).toBe(true);
+
+      expect(datasource.llistaQuaderns).not.toHaveBeenCalled();
+      expect(container.querySelector('.sbid-powertoys-cerca__input').value).toBe('anna');
+      expect(container.querySelector('.sbid-powertoys-cerca__neteja').hidden).toBe(false);
+      expect(visibles()).toHaveLength(1);
+      expect(resum().textContent).toBe('1 quadern coincideix amb la cerca.');
+    });
+
+    it('amb text, Escape neteja la cerca i no deixa tancar l’overlay; buit, es propaga', async () => {
+      datasource.llistaQuaderns.mockResolvedValue([fitxa('1', 'Anna', 'Informàtica')]);
+      await component.render(container);
+      jest.useFakeTimers();
+      const input = escriu('anna');
+      jest.advanceTimersByTime(150);
+      const documentSpy = jest.fn();
+      document.addEventListener('keydown', documentSpy);
+
+      const ambText = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      input.dispatchEvent(ambText);
+      expect(ambText.defaultPrevented).toBe(true);
+      expect(input.value).toBe('');
+      expect(documentSpy).not.toHaveBeenCalled();
+
+      const buida = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      input.dispatchEvent(buida);
+      expect(buida.defaultPrevented).toBe(false);
+      expect(documentSpy).toHaveBeenCalledTimes(1);
+      document.removeEventListener('keydown', documentSpy);
+    });
+  });
 });

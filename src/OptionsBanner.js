@@ -1017,6 +1017,104 @@ export class OptionsBanner {
           box-shadow: inset 0 0 0 2px #212529;
         }
 
+        /* Fila d'accions del Dashboard i dels acords: botó i cerca en una línia. */
+        .sbid-powertoys-dashboard__accions,
+        .sbid-powertoys-acords__accions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 0.5rem 0.75rem;
+          margin: 0 0 1rem;
+        }
+
+        /* Camp de cerca compacte al costat del botó d'actualitzar. */
+        .sbid-powertoys-cerca {
+          display: flex;
+          flex: 1 1 14rem;
+          flex-direction: column;
+          gap: 0.35rem;
+          min-width: 0;
+          max-width: 26rem;
+          margin: 0;
+        }
+
+        /* Etiqueta visible només per a lectors de pantalla. */
+        .sbid-powertoys-cerca__label {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          padding: 0;
+          margin: -1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+          white-space: nowrap;
+          border: 0;
+        }
+
+        .sbid-powertoys-cerca__controls {
+          display: flex;
+          align-items: stretch;
+          gap: 0.5rem;
+        }
+
+        .sbid-powertoys-cerca__input {
+          flex: 1 1 auto;
+          min-width: 0;
+          min-height: 2.25rem;
+          padding: 0.3rem 0.6rem;
+          border: 1px solid #6c757d;
+          border-radius: 0.375rem;
+          background: #fff;
+          color: #212529;
+          font: inherit;
+          font-size: 0.9375rem;
+          line-height: 1.3;
+        }
+
+        .sbid-powertoys-cerca__input::placeholder {
+          color: #6c757d;
+          opacity: 1;
+        }
+
+        .sbid-powertoys-cerca__input:focus {
+          border-color: #0d6efd;
+        }
+
+        .sbid-powertoys-cerca__input:focus-visible {
+          outline: 3px solid rgba(13, 110, 253, 0.4);
+          outline-offset: 2px;
+        }
+
+        /* Evita dues creus de neteja en navegadors WebKit. */
+        .sbid-powertoys-cerca__input::-webkit-search-cancel-button {
+          -webkit-appearance: none;
+          appearance: none;
+        }
+
+        .sbid-powertoys-cerca__neteja {
+          flex: 0 0 auto;
+          min-height: 2.25rem;
+          padding: 0.25rem 0.6rem;
+          white-space: nowrap;
+        }
+
+        .sbid-powertoys-cerca__resum {
+          margin: 0 0 1rem;
+          color: #495057;
+          font-size: 0.875rem;
+        }
+
+        .sbid-powertoys-cerca__resum:empty {
+          display: none;
+        }
+
+        .sbid-powertoys-cerca__resum--buit {
+          padding: 0.625rem 0.75rem;
+          border-left: 3px solid #6c757d;
+          background: #fff;
+          color: #212529;
+        }
+
         @media (max-width: 767.98px) {
           .sbid-powertoys-agenda__dia {
             width: 36px;
@@ -1372,7 +1470,9 @@ export class OptionsBanner {
   keepFocusInOverlay(event) {
     const focusableElements = [...this.overlay.querySelectorAll(
       'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    )].filter((element) => element.getAttribute('aria-hidden') !== 'true');
+    )].filter((element) => !element.hidden
+      && !element.closest('[hidden]')
+      && element.getAttribute('aria-hidden') !== 'true');
 
     if (focusableElements.length === 0) {
       event.preventDefault();

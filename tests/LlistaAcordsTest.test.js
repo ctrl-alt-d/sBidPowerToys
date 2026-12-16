@@ -178,4 +178,121 @@ describe('LlistaAcordsTest', () => {
     memoriaCau.llegeix.mockReturnValue(null);
     expect(component.restaura(container, {})).toBe(false);
   });
+
+  describe('cerca d’alumnes', () => {
+    const pere = { ...acord, codi: '999', alumne: 'Pere Serra', quadern_id: '789' };
+    const bernat = { ...acord, codi: '321', alumne: 'Bernat Soler', quadern_id: '321' };
+    const escriu = text => {
+      const input = container.querySelector('.sbid-powertoys-cerca__input');
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return input;
+    };
+    const visibles = () => [...container.querySelectorAll('tbody tr')].filter(row => !row.hidden);
+    const resum = () => container.querySelector('.sbid-powertoys-cerca__resum');
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    beforeEach(async () => {
+      datasource.acordsActualsIAdjacents.mockResolvedValue([acord, pere, bernat]);
+      await component.render(container);
+      jest.useFakeTimers();
+    });
+
+    it('ofereix un camp de cerca accessible vinculat als resultats', () => {
+      const box = container.querySelector('.sbid-powertoys-cerca');
+      expect(box.getAttribute('role')).toBe('search');
+      // El camp queda al costat del botó d'actualitzar, dins la mateixa fila.
+      expect(box.parentElement.classList).toContain('sbid-powertoys-acords__accions');
+      expect(box.previousElementSibling.tagName).toBe('BUTTON');
+      expect(box.previousElementSibling.textContent).toBe('Actualitza els acords');
+      const input = box.querySelector('input');
+      expect(input.type).toBe('search');
+      expect(box.querySelector('label').getAttribute('for')).toBe(input.id);
+      expect(box.querySelector('label').textContent).toBe('Cerca un alumne');
+      expect(input.getAttribute('aria-controls')).toBe('sbid-powertoys-acords-resultats');
+      expect(container.querySelector('#sbid-powertoys-acords-resultats')).toBe(component.results);
+      expect(component.searchSummary.getAttribute('role')).toBe('status');
+      expect(container.querySelector('.sbid-powertoys-cerca__neteja').hidden).toBe(true);
+      expect(resum().textContent).toBe('');
+    });
+
+    it('filtra només pel nom de l’alumne amb normalització, i amaga la taula si no hi ha coincidències', () => {
+      const taula = container.querySelector('table');
+      escriu('pere serra');
+      jest.advanceTimersByTime(150);
+      expect(visibles()).toHaveLength(1);
+      expect(visibles()[0].cells[7].textContent).toBe('Pere Serra');
+      expect(resum().textContent).toBe('1 acord coincideix amb la cerca.');
+      expect(datasource.acordsActualsIAdjacents).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('table')).toBe(taula);
+
+      // Ni l'estudi ni el codi no són el nom de l'alumne.
+      escriu('informatica');
+      jest.advanceTimersByTime(150);
+      expect(visibles()).toHaveLength(0);
+      expect(taula.hidden).toBe(true);
+      expect(component.results.hasAttribute('tabindex')).toBe(false);
+      expect(resum().textContent).toBe('No s’ha trobat cap alumne que coincideixi amb «informatica». Prova amb un altre nom o neteja la cerca.');
+      expect(resum().classList).toContain('sbid-powertoys-cerca__resum--buit');
+
+      escriu('PERE');
+      jest.advanceTimersByTime(150);
+      expect(taula.hidden).toBe(false);
+      expect(visibles()).toHaveLength(1);
+      expect(component.results.tabIndex).toBe(0);
+      expect(resum().textContent).toBe('1 acord coincideix amb la cerca.');
+    });
+
+    it('neteja la cerca amb el botó, restaura les files i torna el focus al camp', () => {
+      escriu('anna');
+      jest.advanceTimersByTime(150);
+      expect(visibles()).toHaveLength(1);
+      const neteja = container.querySelector('.sbid-powertoys-cerca__neteja');
+      expect(neteja.hidden).toBe(false);
+
+      neteja.click();
+
+      expect(container.querySelector('.sbid-powertoys-cerca__input').value).toBe('');
+      expect(neteja.hidden).toBe(true);
+      expect(visibles()).toHaveLength(3);
+      expect(resum().textContent).toBe('Es mostren tots els acords.');
+      expect(document.activeElement).toBe(container.querySelector('.sbid-powertoys-cerca__input'));
+      expect(datasource.acordsActualsIAdjacents).toHaveBeenCalledTimes(1);
+    });
+
+    it('restaura la cerca desada amb l’estat de navegació sense consultar', () => {
+      datasource.acordsActualsIAdjacents.mockClear();
+      const memoriaCau = { llegeix: jest.fn(() => ({ dades: [acord, pere], minuts: 5 })) };
+      component = new LlistaAcordsTest({ document, datasource, memoriaCau });
+
+      expect(component.restaura(container, { scroll: 0, cerca: 'pere' })).toBe(true);
+
+      expect(datasource.acordsActualsIAdjacents).not.toHaveBeenCalled();
+      expect(container.querySelector('.sbid-powertoys-cerca__input').value).toBe('pere');
+      expect(visibles()).toHaveLength(1);
+      expect(resum().textContent).toBe('1 acord coincideix amb la cerca.');
+    });
+
+    it('amb text, Escape neteja la cerca i no deixa tancar l’overlay; buit, es propaga', () => {
+      const input = escriu('anna');
+      jest.advanceTimersByTime(150);
+      const documentSpy = jest.fn();
+      document.addEventListener('keydown', documentSpy);
+
+      const ambText = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      input.dispatchEvent(ambText);
+      expect(ambText.defaultPrevented).toBe(true);
+      expect(input.value).toBe('');
+      expect(documentSpy).not.toHaveBeenCalled();
+
+      const buida = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      input.dispatchEvent(buida);
+      expect(buida.defaultPrevented).toBe(false);
+      expect(documentSpy).toHaveBeenCalledTimes(1);
+      document.removeEventListener('keydown', documentSpy);
+    });
+  });
 });
