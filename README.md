@@ -28,6 +28,8 @@ quadern: qui va al dia, qui s'ha encallat i què tens pendent de validar.
   pendent i vermell si ja ha passat la data.
 - ⚠️ **Avisos** quan hi ha informes mensuals endarrerits.
 - 🔀 **Ordenació** per alumne, progrés o dies no informats.
+- 🔍 **Cerca d'alumnes**: filtra el Dashboard i la llista d'acords pel nom, sense
+  distingir majúscules ni accents.
 - ⚡ **Cache de 10 minuts** al navegador: en reobrir es restaura l'última vista
   (fins i tot la fitxa d'un alumne) i es mostra l'antiguitat de les dades
   («fa 4 min»). El botó **Recarrega tot** descarta la cau i torna a consultar
