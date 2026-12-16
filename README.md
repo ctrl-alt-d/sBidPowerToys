@@ -35,6 +35,10 @@ quadern: qui va al dia, qui s'ha encallat i què tens pendent de validar.
   («fa 4 min»). El botó **Recarrega tot** descarta la cau i torna a consultar
   totes les dades.
 
+## ✨ Què no fa
+
+- No està adaptat per a modalitat intensiva, cap developer del projecte, per ara, té alumne en intensiva, sabem que no funciona però no sabem per què 🤦‍♀️.
+
 ### La fitxa de cada alumne
 
 Clica un nom per veure'n les hores, tots els acords i l'agenda mensual, i passa
