@@ -11,7 +11,9 @@ const CERCA_ACORDS_URL = `${GESTIO_ACORDS_URL}?moduleaction=show&clearBackStack=
  * @property {string} data_inici Data tal com la mostra sBid.
  * @property {string} data_fi Data tal com la mostra sBid.
  * @property {string} alumne
- * @property {string} responsabilitat_ss
+ * @property {string|null} responsabilitat_ss Text de la cel·la entre alumne i
+ * accions; `null` en el format dual de 8 cel·les, on les accions segueixen
+ * directament l'alumne.
  * @property {string|null} codi_provisional
  * @property {string|null} programa
  * @property {string|null} quadern_id
@@ -168,17 +170,45 @@ export class Acords {
     return Math.max(1, ...pagines);
   }
 
-  /** @returns {Acord[]} */
+  /**
+   * Atributs (onclick, href…) d'una cel·la i els seus descendents, units en
+   * un sol text per cercar-hi les crides JavaScript de les accions.
+   */
+  atributsCella(cell) {
+    return [cell, ...cell.querySelectorAll('*')]
+      .flatMap(element => Array.from(element.attributes, atribut => atribut.value))
+      .join(' ');
+  }
+
+  /**
+   * Extreu els acords del primer `tbody`. Localitza la cel·la d'accions per les
+   * crides `doVeureConveni(...)`, `doVeureQuadern(...)` o `doVeureQuadernVET(...)`
+   * en els seus atributs, de manera que admet el format de 9 cel·les (amb
+   * `responsabilitat_ss` a la cel·la 7 i accions a la 8) i el format dual de 8
+   * cel·les (accions a la 7, sense `responsabilitat_ss`). Si cap cel·la no té
+   * cap crida, aplica el format antic de 9 cel·les (accions a la 8) i omet les
+   * files amb menys de 9 cel·les.
+   * @returns {Acord[]}
+   */
   extreuAcords(document, curs = '') {
     const files = document.querySelector('tbody')?.rows ?? [];
-    return Array.from(files).filter(fila => fila.cells.length >= 9).map(fila => {
+    const ACORDS_CERCA = /doVeure(?:Conveni|Quadern(?:VET)?)\s*\(/;
+    const resultats = [];
+    for (const fila of Array.from(files)) {
       const cells = Array.from(fila.cells);
+      let accionsIndex = cells.findIndex(cell => ACORDS_CERCA.test(this.atributsCella(cell)));
+      if (accionsIndex === -1) {
+        if (cells.length < 9) continue;
+        accionsIndex = 8;
+      }
+      // Calen les cel·les codi..alumne (0..6) abans de les accions o la responsabilitat.
+      if (cells.length < 7 || accionsIndex < 7) continue;
       const text = cells.map(cell => cell.textContent.replace(/\s+/g, ' ').trim());
-      const accions = Array.from(cells[8].querySelectorAll('*'))
-        .flatMap(element => Array.from(element.attributes, atribut => atribut.value)).join(' ');
+      const accions = this.atributsCella(cells[accionsIndex]);
       const conveni = accions.match(/doVeureConveni\(\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*\)/);
       const quadern = accions.match(/doVeureQuadern(?:VET)?\(\s*['"]([^'"]*)['"]/);
-      return {
+      const responsabilitat = text.slice(7, accionsIndex);
+      resultats.push({
         codi: text[0],
         curs,
         estudi: text[1],
@@ -187,11 +217,12 @@ export class Acords {
         data_inici: text[4],
         data_fi: text[5],
         alumne: text[6],
-        responsabilitat_ss: text[7],
+        responsabilitat_ss: responsabilitat.length ? responsabilitat.join(' ') : null,
         codi_provisional: conveni ? conveni[2].trim() : null,
         programa: conveni ? conveni[3].trim() : null,
         quadern_id: quadern ? quadern[1].trim() : null,
-      };
-    });
+      });
+    }
+    return resultats;
   }
 }
