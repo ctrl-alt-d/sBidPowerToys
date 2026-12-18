@@ -32,13 +32,20 @@ El mètode retorna `Promise<Acord[]>`. Conserva els noms de camps del Python:
 | `data_inici` | `string` | Cinquena cel·la, amb el format de data original. |
 | `data_fi` | `string` | Sisena cel·la, amb el format de data original. |
 | `alumne` | `string` | Text de la setena cel·la. |
-| `responsabilitat_ss` | `string` | Text de la vuitena cel·la. |
+| `responsabilitat_ss` | `string \| null` | Text de la cel·la entre `alumne` i accions (vuitena cel·la en el format de 9 cel·les). És `null` en la resposta dual de 8 cel·les, on les accions segueixen directament `alumne`. |
 | `codi_provisional` | `string \| null` | Segon argument de `doVeureConveni(...)`. |
 | `programa` | `string \| null` | Tercer argument de `doVeureConveni(...)`. |
 | `quadern_id` | `string \| null` | Primer argument de `doVeureQuadern(...)` o `doVeureQuadernVET(...)`. |
 
-Els identificadors provenen dels atributs dels elements dins de la novena
-cel·la, la d’accions. Si no es troba la crida corresponent, el camp és
+Els identificadors provenen dels atributs dels elements de la cel·la
+d’accions. Aquesta es localitza cercant les crides `doVeureConveni(...)`,
+`doVeureQuadern(...)` o `doVeureQuadernVET(...)` en els atributs de cada
+cel·la, de manera que s’admeten tant el format de 9 cel·les (responsabilitat SS
+a la cel·la 7 i accions a la 8) com la resposta dual de 8 cel·les (accions a la
+7, sense responsabilitat SS, que queda `null`). Si cap cel·la no té cap crida,
+s’assumeix el format antic de 9 cel·les i s’ometen les files amb menys de nou
+cel·les; les files sense cel·la d’accions (com «Sense resultats») també
+s’ometen. Si no es troba la crida corresponent, el camp és
 `null`; un argument buit continua sent una cadena buida. Els textos
 s’extreuen amb `textContent`, es compacten els espais i es retallen els
 extrems. No es converteixen les dates ni s’avalua el JavaScript dels botons.
@@ -90,8 +97,10 @@ utilitzant el formulari de la resposta anterior. En aquesta fase no es
 busca el selector de curs ni es crida `canviarCurs()`. Abans de passar al
 curs següent, es torna a obrir la pàgina inicial de cerca.
 
-`extreuAcords()` llegeix només el primer `tbody` del document i omet files
-amb menys de nou cel·les. Si no hi ha `tbody`, retorna un array buit.
+`extreuAcords()` llegeix només el primer `tbody` del document i localitza la
+cel·la d’accions per les crides JavaScript dels atributs (vegeu més amunt); si
+no en troba cap, aplica el format de nou cel·les i omet files amb menys de nou
+cel·les. Si no hi ha `tbody`, retorna un array buit.
 La col·lecció final conserva l’ordre de cursos, pàgines i files, sense
 ordenació addicional ni eliminació de duplicats.
 
