@@ -92,6 +92,24 @@ describe('Acords', () => {
     expect(datasource.extreuAcords(parseja('<p>Sense taula</p>'))).toEqual([]);
   });
 
+  it('admet el format dual de 8 cel·les sense responsabilitat SS i omet les files sense accions', () => {
+    const document = parseja(`<table><tbody>
+      <tr><td>Sense resultats</td></tr>
+      <tr><td>2025280083</td><td>DAW</td><td>Acord</td><td>En curs</td>
+        <td>01/06/26</td><td>29/01/27</td><td>A SÁNCHEZ</td>
+        <td><a onclick="doVeureConveni('2025280083', 'FD0145722', '566')">Acord</a>
+        <a onclick="doVeureQuadern('2083035', '566')">Quadern</a></td></tr>
+      <tr><td>1</td><td>DAW</td><td>Acord</td><td>En curs</td>
+        <td>01/06/26</td><td>29/01/27</td><td>Alumne</td><td></td></tr>
+    </tbody></table>`);
+    expect(datasource.extreuAcords(document, '2025/2026')).toEqual([{
+      codi: '2025280083', curs: '2025/2026', estudi: 'DAW', tipus: 'Acord',
+      estat: 'En curs', data_inici: '01/06/26', data_fi: '29/01/27',
+      alumne: 'A SÁNCHEZ', responsabilitat_ss: null,
+      codi_provisional: 'FD0145722', programa: '566', quadern_id: '2083035',
+    }]);
+  });
+
   it.each(['doVeureQuadern', 'doVeureQuadernVET'])('extreu %s sense botó de conveni', funcio => {
     const document = parseja(`<table><tbody>${fila('1', `<a onclick="${funcio}(&quot;42&quot;)">Quadern</a>`)}</tbody></table>`);
     expect(datasource.extreuAcords(document)[0]).toMatchObject({ quadern_id: '42', programa: null });
